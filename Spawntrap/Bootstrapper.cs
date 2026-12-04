@@ -784,7 +784,7 @@ namespace Spawntrap
 
                 File.Copy(Paths.Process, downloadLocation, true);
 #else
-                var asset = releaseInfo.Assets![0];
+                var asset = releaseInfo.Assets!.FirstOrDefault(x => x.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) ?? releaseInfo.Assets![0];
 
                 string downloadLocation = Path.Combine(Paths.TempUpdates, asset.Name);
 

@@ -18,17 +18,19 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="Custom skies and textures. Survives Roblox updates." Style="{StaticResource SpawnMuted}" />
                 <TextBlock Text="{Binding PackSummary, Mode=OneWay}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource SpawnAccentBrush}" />
             </StackPanel>
-            <ui:Button Grid.Column="1" Margin="0,0,8,0" Icon="ArrowImport24" Content="Import packs" Command="{Binding ImportCommand, Mode=OneTime}" />
-            <ui:Button Grid.Column="2" Icon="Folder24" Content="Open folder" Command="{Binding OpenFolderCommand, Mode=OneTime}" />
+            <ui:Button Grid.Column="1" Margin="0,0,8,0" Icon="ArrowDownload24" Content="Get packs" Appearance="Primary" Command="{Binding GetPacksCommand, Mode=OneTime}" />
+            <ui:Button Grid.Column="2" Margin="0,0,8,0" Icon="Add24" Content="Add sky" Command="{Binding ImportCommand, Mode=OneTime}" />
+            <ui:Button Grid.Column="3" Icon="Folder24" Content="Open folder" Command="{Binding OpenFolderCommand, Mode=OneTime}" />
         </Grid>
 
         <Border Style="{StaticResource SpawnCard}" Margin="0,14,0,0" Visibility="{Binding NoPacksVisibility, Mode=OneWay}">
-            <TextBlock Style="{StaticResource SpawnMuted}" Text="No packs yet. Hit Import packs and pick your Roblox_Util folder." />
+            <TextBlock Style="{StaticResource SpawnMuted}" Text="No skies yet. Hit Get packs, or Add sky to use your own." />
         </Border>
 
         <TextBlock Text="Games in the Games tab use their own preset instead." Margin="0,10,0,0" FontSize="12" Style="{StaticResource SpawnMuted}" />

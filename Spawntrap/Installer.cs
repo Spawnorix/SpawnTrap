@@ -41,7 +41,7 @@ namespace Spawntrap
 
                 try
                 {
-                    File.Copy(Paths.Process, Paths.Application, true);
+                    ReplaceApplication();
                 }
                 catch (Exception ex)
                 {
@@ -332,6 +332,33 @@ namespace Spawntrap
             App.SendStat("installAction", "uninstall");
         }
 
+        private static void ReplaceApplication()
+        {
+            const string LOG_IDENT = "Installer::ReplaceApplication";
+
+            if (String.Equals(Path.GetFullPath(Paths.Process), Path.GetFullPath(Paths.Application), StringComparison.OrdinalIgnoreCase))
+                return;
+
+            try
+            {
+                File.Copy(Paths.Process, Paths.Application, true);
+                return;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+
+            string old = Path.ChangeExtension(Paths.Application, ".old.exe");
+
+            try { File.Delete(old); } catch { }
+
+            if (File.Exists(old))
+                old = Path.ChangeExtension(Paths.Application, $".old{DateTime.Now:yyyyMMddHHmmss}.exe");
+
+            File.Move(Paths.Application, old);
+            File.Copy(Paths.Process, Paths.Application, true);
+            App.Logger.WriteLine(LOG_IDENT, $"Old executable was in use, moved it to {old}");
+        }
+
         public static void HandleUpgrade()
         {
             const string LOG_IDENT = "Installer::HandleUpgrade";
@@ -391,7 +418,10 @@ namespace Spawntrap
             {
                 try
                 {
-                    File.Copy(Paths.Process, Paths.Application, true);
+                    if (i < 6)
+                        File.Copy(Paths.Process, Paths.Application, true);
+                    else
+                        ReplaceApplication();
                     break;
                 }
                 catch (Exception ex)

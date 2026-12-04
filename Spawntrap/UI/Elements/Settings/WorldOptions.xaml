@@ -11,7 +11,7 @@
 
     <UserControl.Resources>
         <DataTemplate x:Key="SkyTile">
-            <Button Style="{StaticResource SpawnTileButton}" Margin="0,0,10,10" Padding="0" Command="{Binding SelectCommand}" ToolTip="{Binding Name}">
+            <Button x:Name="Tile" Style="{StaticResource SpawnTileButton}" Margin="0,0,10,10" Padding="0" Command="{Binding SelectCommand}" ToolTip="{Binding Name}">
                 <StackPanel>
                     <Grid Height="96" ClipToBounds="True">
                         <Border CornerRadius="10,10,0,0" Background="{DynamicResource ControlFillColorDefaultBrush}" />
@@ -21,10 +21,35 @@
                             </Image.Clip>
                         </Image>
                         <ui:SymbolIcon Symbol="WeatherPartlyCloudyDay24" FontSize="28" Foreground="{DynamicResource SpawnMutedBrush}" Visibility="{Binding NoPreviewVisibility, Mode=OneWay}" />
+                        <Button x:Name="DeleteSky" Command="{Binding DeleteCommand}" ToolTip="Delete sky" Cursor="Hand"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0" Width="28" Height="28"
+                                Visibility="Collapsed">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Bg" CornerRadius="14" Background="#CC000000">
+                                        <ui:SymbolIcon Symbol="Delete20" FontSize="15" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SpawnAccentBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
                     </Grid>
                     <TextBlock Text="{Binding Name}" Margin="12,8,12,10" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                 </StackPanel>
             </Button>
+            <DataTemplate.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsMouseOver, ElementName=Tile}" Value="True" />
+                        <Condition Binding="{Binding DeleteVisibility}" Value="Visible" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="DeleteSky" Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <Style x:Key="Row" TargetType="HeaderedContentControl">

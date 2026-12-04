@@ -85,6 +85,175 @@ namespace Spawntrap
             return (skies, textures);
         }
 
+        private static readonly (string face, string[] names)[] FaceNames =
+        {
+            ("bk", new[] { "bk", "back" }),
+            ("dn", new[] { "dn", "down", "bottom", "bot" }),
+            ("ft", new[] { "ft", "front" }),
+            ("lf", new[] { "lf", "left" }),
+            ("rt", new[] { "rt", "right" }),
+            ("up", new[] { "up", "top" })
+        };
+
+        private static readonly string[] ImageExtensions = { ".png", ".jpg", ".jpeg", ".bmp", ".tex" };
+
+        private static Dictionary<string, string>? FindFaces(string dir)
+        {
+            var files = Directory.GetFiles(dir)
+                .Where(f => ImageExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                .ToList();
+
+            var faces = new Dictionary<string, string>();
+
+            foreach (var (face, names) in FaceNames)
+            {
+                string? match = files.FirstOrDefault(f =>
+                {
+                    string stem = Path.GetFileNameWithoutExtension(f).ToLowerInvariant();
+                    var tokens = System.Text.RegularExpressions.Regex.Split(stem, "[^a-z]+").Where(t => t.Length > 0);
+                    return tokens.Any(t => names.Any(n => t == n || (n.Length > 2 && t.EndsWith(n)) || t == "skybox" + n));
+                });
+
+                if (match is null)
+                    return null;
+
+                faces[face] = match;
+            }
+
+            return faces.Values.Distinct().Count() == 6 ? faces : null;
+        }
+
+        private static void SaveFace(string source, string target)
+        {
+            using var image = System.Drawing.Image.FromFile(source);
+            int size = Math.Min(1024, Math.Max(image.Width, image.Height));
+
+            if (image.Width == size && image.Height == size)
+            {
+                image.Save(target, System.Drawing.Imaging.ImageFormat.Png);
+                return;
+            }
+
+            using var resized = new System.Drawing.Bitmap(size, size);
+            using (var g = System.Drawing.Graphics.FromImage(resized))
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.DrawImage(image, 0, 0, size, size);
+            }
+            resized.Save(target, System.Drawing.Imaging.ImageFormat.Png);
+        }
+
+        private static string FreeSkyFolder(string name)
+        {
+            string clean = String.Concat(name.Split(Path.GetInvalidFileNameChars())).Trim();
+            if (clean.Length == 0)
+                clean = "Custom sky";
+
+            string path = Path.Combine(SkyboxesFolder, clean);
+            for (int i = 2; Directory.Exists(path); i++)
+                path = Path.Combine(SkyboxesFolder, $"{clean} {i}");
+
+            return path;
+        }
+
+        private static bool ImportSky(string dir)
+        {
+            var faces = FindFaces(dir);
+            if (faces is null)
+                return false;
+
+            string target = FreeSkyFolder(Path.GetFileName(dir));
+            Directory.CreateDirectory(target);
+
+            try
+            {
+                foreach (var (face, source) in faces)
+                    SaveFace(source, Path.Combine(target, $"sky512_{face}.tex"));
+
+                File.Copy(Path.Combine(target, "sky512_ft.tex"), Path.Combine(target, "preview.png"), true);
+            }
+            catch
+            {
+                Directory.Delete(target, true);
+                throw;
+            }
+
+            return true;
+        }
+
+        public static (int skies, bool textures) ImportAny(string source)
+        {
+            if (Directory.Exists(Path.Combine(source, "skyboxes")) || Directory.Exists(Path.Combine(source, "darktextures")))
+                return ImportFrom(source);
+
+            if (ImportSky(source))
+                return (1, false);
+
+            int count = 0;
+            foreach (string dir in Directory.GetDirectories(source))
+            {
+                if (ImportSky(dir))
+                    count++;
+            }
+
+            App.Logger.WriteLine(LOG_IDENT, $"Imported {count} skies from {source}");
+            return (count, false);
+        }
+
+        public static async Task DownloadPacks(Action<string> status)
+        {
+            string temp = Path.Combine(Path.GetTempPath(), $"Spawntrap-Packs-{Guid.NewGuid():N}.zip");
+
+            try
+            {
+                using (var response = await App.HttpClient.GetAsync(StaticContent.PacksURL, HttpCompletionOption.ResponseHeadersRead))
+                {
+                    response.EnsureSuccessStatusCode();
+
+                    long? total = response.Content.Headers.ContentLength;
+                    await using var input = await response.Content.ReadAsStreamAsync();
+                    await using var output = File.Create(temp);
+
+                    var buffer = new byte[1 << 16];
+                    long done = 0;
+                    int lastPercent = -1;
+                    int read;
+
+                    while ((read = await input.ReadAsync(buffer)) > 0)
+                    {
+                        await output.WriteAsync(buffer.AsMemory(0, read));
+                        done += read;
+
+                        int percent = total is > 0 ? (int)(done * 100 / total.Value) : -1;
+                        if (percent != lastPercent)
+                        {
+                            lastPercent = percent;
+                            status(percent >= 0 ? $"Downloading packs... {percent}%" : $"Downloading packs... {done / (1024 * 1024)} MB");
+                        }
+                    }
+                }
+
+                status("Unpacking...");
+                Directory.CreateDirectory(Root);
+                System.IO.Compression.ZipFile.ExtractToDirectory(temp, Root, true);
+                App.Logger.WriteLine(LOG_IDENT, $"Downloaded packs into {Root}");
+            }
+            finally
+            {
+                try { File.Delete(temp); } catch { }
+            }
+        }
+
+        public static void DeleteSky(string folder)
+        {
+            string full = Path.GetFullPath(folder);
+            if (!full.StartsWith(Path.GetFullPath(Root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Not a sky pack folder");
+
+            Directory.Delete(full, true);
+            App.Logger.WriteLine(LOG_IDENT, $"Deleted sky {full}");
+        }
+
         public static void Sync()
         {
             try

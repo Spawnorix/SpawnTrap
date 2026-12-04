@@ -14,6 +14,8 @@ namespace Spawntrap.UI.ViewModels.Settings
         public bool IsDefault { get; init; }
         public bool IsSelected { get; set; }
         public ICommand SelectCommand { get; init; } = null!;
+        public ICommand? DeleteCommand { get; init; }
+        public Visibility DeleteVisibility => DeleteCommand is null ? Visibility.Collapsed : Visibility.Visible;
         public Visibility NoPreviewVisibility => Preview is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -463,7 +465,8 @@ namespace Spawntrap.UI.ViewModels.Settings
                     Name = sky.Name,
                     PreviewPath = sky.PreviewPath,
                     IsSelected = S.WorldSky == sky.Name,
-                    SelectCommand = new RelayCommand(() => Select(sky.Name))
+                    SelectCommand = new RelayCommand(() => Select(sky.Name)),
+                    DeleteCommand = new RelayCommand(() => Delete(sky))
                 });
             }
 
@@ -517,11 +520,64 @@ namespace Spawntrap.UI.ViewModels.Settings
             }
         }
 
+        public ICommand GetPacksCommand => new RelayCommand(GetPacks);
+
+        private async void GetPacks()
+        {
+            var answer = Frontend.ShowMessageBox("Download Spawntrap's skies and textures? It's about 570 MB.", MessageBoxImage.Question, MessageBoxButton.YesNo);
+            if (answer != MessageBoxResult.Yes)
+                return;
+
+            SetBusy(true, "Downloading packs...");
+
+            bool ok = false;
+
+            try
+            {
+                await WorldPacks.DownloadPacks(text => Application.Current.Dispatcher.Invoke(() => SetBusy(true, text)));
+                ok = true;
+            }
+            catch (Exception ex)
+            {
+                App.Logger.WriteException("WorldViewModel::GetPacks", ex);
+                Frontend.ShowMessageBox($"Couldn't download the packs.\n\n{ex.Message}", MessageBoxImage.Error);
+            }
+
+            SetBusy(false);
+            LoadSkies();
+
+            if (ok)
+                Frontend.ShowMessageBox("Packs ready. Reopen settings to see the new textures.", MessageBoxImage.Information);
+        }
+
+        private void Delete(WorldPacks.SkyPack sky)
+        {
+            var answer = Frontend.ShowMessageBox($"Delete the sky \"{sky.Name}\"?", MessageBoxImage.Warning, MessageBoxButton.YesNo);
+            if (answer != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                WorldPacks.DeleteSky(sky.Folder);
+            }
+            catch (Exception ex)
+            {
+                App.Logger.WriteException("WorldViewModel::Delete", ex);
+                Frontend.ShowMessageBox($"Couldn't delete it.\n\n{ex.Message}", MessageBoxImage.Error);
+                return;
+            }
+
+            if (S.WorldSky == sky.Name)
+                S.WorldSky = null;
+
+            LoadSkies();
+        }
+
         private async void Import()
         {
             using var dialog = new System.Windows.Forms.FolderBrowserDialog
             {
-                Description = "Pick a folder that has a 'skyboxes' and/or 'darktextures' folder inside (like Roblox_Util)",
+                Description = "Pick a folder with 6 sky images (back, front, left, right, up, down), or a folder of sky folders",
                 UseDescriptionForTitle = true
             };
 
@@ -530,13 +586,13 @@ namespace Spawntrap.UI.ViewModels.Settings
 
             string source = dialog.SelectedPath;
 
-            SetBusy(true, "Importing packs...");
+            SetBusy(true, "Adding skies...");
 
             (int skies, bool textures) result = (0, false);
 
             try
             {
-                result = await Task.Run(() => WorldPacks.ImportFrom(source));
+                result = await Task.Run(() => WorldPacks.ImportAny(source));
             }
             catch (Exception ex)
             {
@@ -547,7 +603,7 @@ namespace Spawntrap.UI.ViewModels.Settings
             SetBusy(false);
 
             if (result.skies == 0 && !result.textures)
-                Frontend.ShowMessageBox("No skies or texture packs found in that folder.", MessageBoxImage.Information);
+                Frontend.ShowMessageBox("No sky found there. A sky needs 6 images named back, front, left, right, up and down.", MessageBoxImage.Information);
 
             LoadSkies();
         }

@@ -43,7 +43,11 @@ Spawntrap updates itself when a new version comes out.
 
 ## Skies and textures
 
-Spawntrap doesn't come with sky or texture packs. To add your own, go to **World → Import packs** and pick a folder that contains a `skyboxes` and/or `darktextures` folder.
+The skies and textures are a separate download, so the app stays small. In Spawntrap, go to **World** and click **Get packs** (about 550 MB, one time).
+
+**Add your own sky:** click **Add sky** and pick a folder with 6 images named `back`, `front`, `left`, `right`, `up` and `down` (PNG or JPG). Roblox-style names like `SkyboxBk` work too. You can also pick a folder that has several sky folders inside.
+
+**Delete a sky:** hover over it and click the bin icon.
 
 ## Is it allowed?
 
