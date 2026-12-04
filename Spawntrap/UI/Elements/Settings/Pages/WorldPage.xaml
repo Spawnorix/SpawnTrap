@@ -19,6 +19,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="Custom skies and textures. Survives Roblox updates." Style="{StaticResource SpawnMuted}" />
@@ -26,7 +27,8 @@
             </StackPanel>
             <ui:Button Grid.Column="1" Margin="0,0,8,0" Icon="ArrowDownload24" Content="Get packs" Appearance="Primary" Command="{Binding GetPacksCommand, Mode=OneTime}" />
             <ui:Button Grid.Column="2" Margin="0,0,8,0" Icon="Add24" Content="Add sky" Command="{Binding ImportCommand, Mode=OneTime}" />
-            <ui:Button Grid.Column="3" Icon="Folder24" Content="Open folder" Command="{Binding OpenFolderCommand, Mode=OneTime}" />
+            <ui:Button Grid.Column="3" Margin="0,0,8,0" Icon="Add24" Content="Add textures" Command="{Binding ImportTexturesCommand, Mode=OneTime}" />
+            <ui:Button Grid.Column="4" Icon="Folder24" Content="Open folder" Command="{Binding OpenFolderCommand, Mode=OneTime}" />
         </Grid>
 
         <Border Style="{StaticResource SpawnCard}" Margin="0,14,0,0" Visibility="{Binding NoPacksVisibility, Mode=OneWay}">

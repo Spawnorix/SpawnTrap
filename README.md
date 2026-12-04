@@ -27,8 +27,8 @@ Spawntrap updates itself when a new version comes out.
 
 **World** (how the game looks)
 - Custom skyboxes, including animated skies
-- Dark and realistic texture packs
-- Extra effects: shinier surfaces, better water, softer shadows, glow
+- Texture packs: Dark, Realistic dark, Ultra Realistic, Smooth and Pixel, or import your own
+- Extra effects: shinier surfaces, better water, softer shadows, glow, and an option to turn off a game's color correction
 
 **Games**
 - Save different settings for different games. They switch automatically when you join that game.
@@ -43,11 +43,15 @@ Spawntrap updates itself when a new version comes out.
 
 ## Skies and textures
 
-The skies and textures are a separate download, so the app stays small. In Spawntrap, go to **World** and click **Get packs** (about 550 MB, one time).
+The skies and textures are a separate download, so the app stays small. In Spawntrap, go to **World** and click **Get packs** (about 700 MB, one time).
 
 **Add your own sky:** click **Add sky** and pick a folder with 6 images named `back`, `front`, `left`, `right`, `up` and `down` (PNG or JPG). Roblox-style names like `SkyboxBk` work too. You can also pick a folder that has several sky folders inside.
 
 **Delete a sky:** hover over it and click the bin icon.
+
+**Texture packs:** pick one under **Textures**. Ultra Realistic uses real photo scans, Smooth removes all texture so players stand out, and Pixel gives a blocky look. They change Roblox's built-in materials (brick, wood, grass, concrete and so on). Games that only use SmoothPlastic or their own materials won't change much.
+
+**Add your own textures:** click **Add textures** and pick a texture pack .zip, or images named after a material, like rick.png or grass_normal.png. Materials: aluminum, brick, cobblestone, concrete, diamondplate, fabric, glass, granite, grass, ice, marble, metal, pebble, plastic, rust, sand, slate, water, wood, woodplanks. To remove one, pick it and click the bin icon.
 
 ## Is it allowed?
 
@@ -73,3 +77,4 @@ Then run `publish\Spawntrap.exe`.
 
 - The sharpening effect is based on AMD's [FidelityFX CAS](https://github.com/GPUOpen-Effects/FidelityFX-CAS) (MIT license).
 - The animated skies and shader patching are based on [rbxcache](https://github.com/PirxcyFinal/rbxcache) by pirxcy (MIT license).
+- The Ultra Realistic and Realistic dark textures are made from [ambientCG](https://ambientcg.com) scans (CC0).

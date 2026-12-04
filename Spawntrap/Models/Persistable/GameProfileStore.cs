@@ -26,6 +26,7 @@ namespace Spawntrap.Models.Persistable
         public string? WorldSky { get; set; } = null;
         public bool WorldDarkTextures { get; set; } = false;
         public bool WorldRealTextures { get; set; } = false;
+        public string? WorldCustomTextures { get; set; } = null;
         public int WorldShadows { get; set; } = 0;
         public int WorldWater { get; set; } = 0;
         public int WorldGloss { get; set; } = 0;

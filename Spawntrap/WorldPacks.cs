@@ -200,6 +200,297 @@ namespace Spawntrap
             return (count, false);
         }
 
+        public static string CustomTexturesFolder => Path.Combine(Root, "customtextures");
+
+        private static readonly string[] Materials =
+        {
+            "aluminum", "brick", "cobblestone", "concrete", "diamondplate", "fabric", "glass", "granite", "grass", "ice",
+            "marble", "metal", "pebble", "plastic", "rust", "sand", "slate", "water", "wood", "woodplanks"
+        };
+
+        private static readonly string[] TextureImageExtensions = { ".png", ".jpg", ".jpeg", ".bmp" };
+
+        public static IReadOnlyList<string> GetCustomTextures() =>
+            Directory.Exists(CustomTexturesFolder)
+                ? Directory.GetDirectories(CustomTexturesFolder)
+                    .Where(d => Directory.EnumerateFiles(d, "*.dds", SearchOption.AllDirectories).Any())
+                    .Select(Path.GetFileName)
+                    .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                    .ToList()!
+                : new List<string>();
+
+        public static string? CustomTexturesPath(string? name)
+        {
+            if (String.IsNullOrEmpty(name))
+                return null;
+            string path = Path.Combine(CustomTexturesFolder, name);
+            return Directory.Exists(path) ? path : null;
+        }
+
+        private static string FreeFolder(string parent, string name, string fallback)
+        {
+            string clean = String.Concat(name.Split(Path.GetInvalidFileNameChars())).Trim();
+            if (clean.Length == 0)
+                clean = fallback;
+
+            string path = Path.Combine(parent, clean);
+            for (int i = 2; Directory.Exists(path); i++)
+                path = Path.Combine(parent, $"{clean} {i}");
+
+            return path;
+        }
+
+        public static string? ImportTextures(IReadOnlyList<string> files)
+        {
+            if (files.Count == 1 && Path.GetExtension(files[0]).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                string temp = Path.Combine(Path.GetTempPath(), $"Spawntrap-Textures-{Guid.NewGuid():N}");
+                try
+                {
+                    System.IO.Compression.ZipFile.ExtractToDirectory(files[0], temp);
+                    return ImportTextureFolder(temp, Path.GetFileNameWithoutExtension(files[0]));
+                }
+                finally
+                {
+                    try { Directory.Delete(temp, true); } catch { }
+                }
+            }
+
+            string target = FreeFolder(CustomTexturesFolder, files.Count == 1 ? Path.GetFileNameWithoutExtension(files[0]) : "Custom textures", "Custom textures");
+            int written = 0;
+
+            try
+            {
+                foreach (string file in files)
+                    if (ImportTextureFile(file, Path.GetFileNameWithoutExtension(file), target))
+                        written++;
+            }
+            catch
+            {
+                if (Directory.Exists(target))
+                    Directory.Delete(target, true);
+                throw;
+            }
+
+            return Finish(target, written);
+        }
+
+        public static string? ImportTextureFolder(string source, string? name = null)
+        {
+            var dds = Directory.EnumerateFiles(source, "*.dds", SearchOption.AllDirectories).ToList();
+            var images = Directory.EnumerateFiles(source, "*.*", SearchOption.AllDirectories)
+                .Where(f => TextureImageExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                .ToList();
+
+            string target = FreeFolder(CustomTexturesFolder, name ?? Path.GetFileName(source), "Custom textures");
+            int written = 0;
+
+            try
+            {
+                if (dds.Count > 0)
+                {
+                    string root = DdsRoot(source, dds);
+                    foreach (string file in dds)
+                    {
+                        string relative = Path.GetRelativePath(root, file);
+                        if (relative.StartsWith("sky" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        string dest = Path.Combine(target, relative);
+                        Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                        File.Copy(file, dest, true);
+                        written++;
+                    }
+                }
+
+                foreach (string file in images)
+                {
+                    string stem = Path.GetFileNameWithoutExtension(file);
+                    string parent = Path.GetFileName(Path.GetDirectoryName(file)!);
+                    if (ImportTextureFile(file, Materials.Contains(parent.ToLowerInvariant()) ? $"{parent}/{stem}" : stem, target))
+                        written++;
+                }
+            }
+            catch
+            {
+                if (Directory.Exists(target))
+                    Directory.Delete(target, true);
+                throw;
+            }
+
+            return Finish(target, written);
+        }
+
+        private static string? Finish(string target, int written)
+        {
+            if (written == 0)
+            {
+                if (Directory.Exists(target))
+                    Directory.Delete(target, true);
+                return null;
+            }
+
+            App.Logger.WriteLine(LOG_IDENT, $"Imported {written} texture files into {target}");
+            return Path.GetFileName(target);
+        }
+
+        private static string DdsRoot(string source, List<string> dds)
+        {
+            foreach (string file in dds)
+            {
+                string? dir = Path.GetDirectoryName(file);
+                while (dir is not null && dir.Length >= source.Length)
+                {
+                    if (Path.GetFileName(dir).Equals("textures", StringComparison.OrdinalIgnoreCase))
+                        return dir;
+                    dir = Path.GetDirectoryName(dir);
+                }
+            }
+
+            string common = Path.GetDirectoryName(dds[0])!;
+            foreach (string file in dds.Skip(1))
+                while (!file.StartsWith(common + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    common = Path.GetDirectoryName(common)!;
+
+            if (dds.All(f => Path.GetDirectoryName(f)!.Equals(common, StringComparison.OrdinalIgnoreCase))
+                && Materials.Contains(Path.GetFileName(common).ToLowerInvariant()))
+                common = Path.GetDirectoryName(common)!;
+
+            return common;
+        }
+
+        private static bool ImportTextureFile(string file, string key, string target)
+        {
+            string ext = Path.GetExtension(file).ToLowerInvariant();
+            string[] parts = key.ToLowerInvariant().Split('/');
+            string material, kind;
+
+            if (parts.Length == 2)
+            {
+                material = parts[0];
+                kind = parts[1];
+            }
+            else
+            {
+                string stem = parts[0];
+                material = Materials.FirstOrDefault(m => stem == m)
+                    ?? Materials.OrderByDescending(m => m.Length).FirstOrDefault(m => stem.StartsWith(m + "_") || stem.StartsWith(m + "-") || stem.StartsWith(m + " "))
+                    ?? "";
+                if (material.Length == 0)
+                    return false;
+                kind = stem.Length > material.Length ? stem[(material.Length + 1)..] : "diffuse";
+            }
+
+            if (!Materials.Contains(material))
+                return false;
+
+            string name = kind.Contains("normaldetail") ? "normaldetail"
+                : kind.Contains("normal") ? "normal"
+                : kind is "diffuse" or "color" or "colour" or "albedo" or "basecolor" or "base" ? "diffuse"
+                : "";
+            if (name.Length == 0)
+                return false;
+
+            string dest = Path.Combine(target, material, name + ".dds");
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+
+            if (ext == ".dds")
+                File.Copy(file, dest, true);
+            else if (TextureImageExtensions.Contains(ext))
+                WriteDds(file, dest, name != "diffuse");
+            else
+                return false;
+
+            return true;
+        }
+
+        private static int PowerOfTwo(int value)
+        {
+            int p = 1;
+            while (p * 2 <= Math.Min(value, 1024))
+                p *= 2;
+            return Math.Max(p, 4);
+        }
+
+        private static void WriteDds(string source, string target, bool normal)
+        {
+            using var image = System.Drawing.Image.FromFile(source);
+            int width = PowerOfTwo(image.Width), height = PowerOfTwo(image.Height);
+
+            var levels = new List<byte[]>();
+            for (int w = width, h = height; ; w = Math.Max(1, w / 2), h = Math.Max(1, h / 2))
+            {
+                using var level = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                using (var g = System.Drawing.Graphics.FromImage(level))
+                {
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                    using var wrap = new System.Drawing.Imaging.ImageAttributes();
+                    wrap.SetWrapMode(System.Drawing.Drawing2D.WrapMode.TileFlipXY);
+                    g.DrawImage(image, new System.Drawing.Rectangle(0, 0, w, h), 0, 0, image.Width, image.Height, System.Drawing.GraphicsUnit.Pixel, wrap);
+                }
+
+                var data = level.LockBits(new System.Drawing.Rectangle(0, 0, w, h), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                var bytes = new byte[w * h * 4];
+                for (int y = 0; y < h; y++)
+                    System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + y * data.Stride, bytes, y * w * 4, w * 4);
+                level.UnlockBits(data);
+                if (normal)
+                    for (int i = 0; i < bytes.Length; i += 4)
+                    {
+                        byte x = bytes[i + 2];
+                        bytes[i] = 0;
+                        bytes[i + 2] = 255;
+                        bytes[i + 3] = x;
+                    }
+                levels.Add(bytes);
+
+                if (w == 1 && h == 1)
+                    break;
+            }
+
+            using var output = new BinaryWriter(File.Create(target));
+            output.Write(0x20534444u);
+            output.Write(124);
+            output.Write(0x1 | 0x2 | 0x4 | 0x8 | 0x1000 | 0x20000);
+            output.Write(height);
+            output.Write(width);
+            output.Write(width * 4);
+            output.Write(0);
+            output.Write(levels.Count);
+            for (int i = 0; i < 11; i++)
+                output.Write(0);
+            output.Write(32);
+            output.Write(0x1 | 0x40);
+            output.Write(0);
+            output.Write(32);
+            output.Write(0x00FF0000u);
+            output.Write(0x0000FF00u);
+            output.Write(0x000000FFu);
+            output.Write(0xFF000000u);
+            output.Write(0x1000 | 0x8 | 0x400000);
+            for (int i = 0; i < 4; i++)
+                output.Write(0);
+            foreach (var bytes in levels)
+                output.Write(bytes);
+        }
+
+        public static void DeleteTextures(string name)
+        {
+            string full = Path.GetFullPath(Path.Combine(CustomTexturesFolder, name));
+            if (!full.StartsWith(Path.GetFullPath(CustomTexturesFolder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Not a texture pack folder");
+
+            foreach (string file in Directory.EnumerateFiles(full, "*.dds", SearchOption.AllDirectories))
+            {
+                string placed = Path.Combine(ModTextures, Path.GetRelativePath(full, file));
+                if (File.Exists(placed))
+                    File.Delete(placed);
+            }
+
+            Directory.Delete(full, true);
+            App.Logger.WriteLine(LOG_IDENT, $"Deleted textures {full}");
+        }
+
         public static async Task DownloadPacks(Action<string> status)
         {
             string temp = Path.Combine(Path.GetTempPath(), $"Spawntrap-Packs-{Guid.NewGuid():N}.zip");
@@ -383,6 +674,10 @@ namespace Spawntrap
             if (real)
                 Add(RealTexturesFolder);
 
+            string? custom = CustomTexturesPath(App.Settings.Prop.WorldCustomTextures);
+            if (custom is not null)
+                Add(custom);
+
             if (App.Settings.Prop.WorldWaterDetail && HasWaterDetail)
                 Add(WaterDetailFolder);
 
@@ -438,7 +733,10 @@ namespace Spawntrap
 
             var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (string folder in new[] { DarkTexturesFolder, RealTexturesFolder, WaterDetailFolder }.Where(Directory.Exists))
+            var folders = new[] { DarkTexturesFolder, RealTexturesFolder, WaterDetailFolder }
+                .Concat(Directory.Exists(CustomTexturesFolder) ? Directory.GetDirectories(CustomTexturesFolder) : Array.Empty<string>());
+
+            foreach (string folder in folders.Where(Directory.Exists))
                 foreach (string source in Directory.EnumerateFiles(folder, "*.dds", SearchOption.AllDirectories))
                     known.Add(Path.GetRelativePath(folder, source));
 

@@ -161,8 +161,11 @@
                             <TextBlock Text="Surfaces" Style="{StaticResource GroupTitle}" />
                         </StackPanel>
                         <TextBlock Text="What the ground and parts look like" Style="{StaticResource GroupHint}" />
-                        <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Textures" Tag="Real scans, kept dark" IsEnabled="{Binding TexturesAvailable, Mode=OneWay}">
-                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding TextureOptions, Mode=OneTime}" SelectedItem="{Binding SelectedTextures, Mode=TwoWay}" />
+                        <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Textures" Tag="Packs and your own" IsEnabled="{Binding TexturesAvailable, Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Button Margin="0,0,6,0" Padding="6" Icon="Delete20" ToolTip="Remove this texture pack" Command="{Binding RemoveTexturesCommand, Mode=OneTime}" Visibility="{Binding RemoveTexturesVisibility, Mode=OneWay}" />
+                                <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding TextureOptions, Mode=OneWay}" SelectedItem="{Binding SelectedTextures, Mode=TwoWay}" />
+                            </StackPanel>
                         </HeaderedContentControl>
                         <HeaderedContentControl Style="{StaticResource Row}" Header="Terrain" Tag="Natural grass, sand, rock">
                             <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding TerrainLevels, Mode=OneTime}" SelectedItem="{Binding SelectedTerrain, Mode=TwoWay}" />
@@ -267,6 +270,9 @@
                         </HeaderedContentControl>
                         <HeaderedContentControl Style="{StaticResource Row}" Header="Blur" Tag="The game's blur and focus">
                             <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding BlurLevels, Mode=OneTime}" SelectedItem="{Binding SelectedBlur, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Color correction" Tag="The game's tint and color filter, in every game">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding ColorCorrectionLevels, Mode=OneTime}" SelectedItem="{Binding SelectedColorCorrection, Mode=TwoWay}" />
                         </HeaderedContentControl>
                     </StackPanel>
                 </Border>

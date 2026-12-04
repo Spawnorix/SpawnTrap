@@ -37,6 +37,12 @@ namespace Spawntrap.Integrations
             }
         }
 
+        public static bool IsBackgroundHelper(int pid)
+        {
+            string? cmd = CommandLine(pid);
+            return cmd is not null && (cmd.Contains("-multiinstance") || cmd.Contains("-watcher"));
+        }
+
         private static string? CommandLine(int pid)
         {
             IntPtr handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);

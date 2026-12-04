@@ -44,6 +44,7 @@ namespace Spawntrap.Models.Persistable
         public string? WorldSky { get; set; } = null;
         public bool WorldDarkTextures { get; set; } = false;
         public bool WorldRealTextures { get; set; } = false;
+        public string? WorldCustomTextures { get; set; } = null;
         public int WorldShadows { get; set; } = 0;
         public int WorldWater { get; set; } = 0;
         public int WorldGloss { get; set; } = 0;
@@ -57,6 +58,7 @@ namespace Spawntrap.Models.Persistable
         public int WorldFog { get; set; } = 0;
         public int WorldBloom { get; set; } = 0;
         public int WorldBlur { get; set; } = 0;
+        public int WorldColorCorrection { get; set; } = 0;
         public int WorldSunRays { get; set; } = 0;
         public int WorldGlow { get; set; } = 0;
         public bool WorldReplaceGameSkies { get; set; } = false;

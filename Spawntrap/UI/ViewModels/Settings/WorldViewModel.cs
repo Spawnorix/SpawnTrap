@@ -48,25 +48,115 @@ namespace Spawntrap.UI.ViewModels.Settings
             }
         }
 
-        public bool TexturesAvailable => WorldPacks.HasDarkTextures || WorldPacks.HasRealTextures;
+        public bool TexturesAvailable => TextureOptions.Count > 1;
 
-        public List<EffectOption> TextureOptions { get; } = new List<EffectOption> { new(null, "Default") }
+        private const string CustomPrefix = "custom:";
+
+        public List<EffectOption> TextureOptions { get; private set; } = BuildTextureOptions();
+
+        private static List<EffectOption> BuildTextureOptions() => new List<EffectOption> { new(null, "Default") }
             .Concat(WorldPacks.HasDarkTextures ? new[] { new EffectOption("dark", "Dark") } : Array.Empty<EffectOption>())
             .Concat(WorldPacks.HasRealTextures ? new[] { new EffectOption("real", "Realistic dark") } : Array.Empty<EffectOption>())
+            .Concat(WorldPacks.GetCustomTextures().Select(name => new EffectOption(CustomPrefix + name, name)))
             .ToList();
 
         public EffectOption SelectedTextures
         {
             get
             {
-                string? key = S.WorldRealTextures ? "real" : S.WorldDarkTextures ? "dark" : null;
+                string? key = WorldPacks.CustomTexturesPath(S.WorldCustomTextures) is not null ? CustomPrefix + S.WorldCustomTextures
+                    : S.WorldRealTextures ? "real" : S.WorldDarkTextures ? "dark" : null;
                 return TextureOptions.FirstOrDefault(x => x.Key == key) ?? TextureOptions[0];
             }
             set
             {
+                bool custom = value?.Key?.StartsWith(CustomPrefix) == true;
+                S.WorldCustomTextures = custom ? value!.Key![CustomPrefix.Length..] : null;
                 S.WorldRealTextures = value?.Key == "real";
                 S.WorldDarkTextures = value?.Key is "dark" or "real";
+                OnPropertyChanged(nameof(RemoveTexturesVisibility));
             }
+        }
+
+        public Visibility RemoveTexturesVisibility => SelectedTextures.Key?.StartsWith(CustomPrefix) == true ? Visibility.Visible : Visibility.Collapsed;
+
+        public ICommand ImportTexturesCommand => new RelayCommand(ImportTextures);
+        public ICommand RemoveTexturesCommand => new RelayCommand(RemoveTextures);
+
+        private void RefreshTextures()
+        {
+            TextureOptions = BuildTextureOptions();
+            OnPropertyChanged(nameof(TextureOptions));
+            OnPropertyChanged(nameof(TexturesAvailable));
+            OnPropertyChanged(nameof(SelectedTextures));
+            OnPropertyChanged(nameof(RemoveTexturesVisibility));
+            OnPropertyChanged(nameof(NoPacksVisibility));
+        }
+
+        private async void ImportTextures()
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Pick a texture pack (.zip) or images named after materials, like brick.png",
+                Filter = "Textures|*.zip;*.png;*.jpg;*.jpeg;*.bmp;*.dds",
+                Multiselect = true
+            };
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            var files = dialog.FileNames.ToList();
+            SetBusy(true, "Adding textures...");
+
+            string? name = null;
+            try
+            {
+                name = await Task.Run(() => WorldPacks.ImportTextures(files));
+            }
+            catch (Exception ex)
+            {
+                App.Logger.WriteException("WorldViewModel::ImportTextures", ex);
+                Frontend.ShowMessageBox($"Import failed:\n\n{ex.Message}", MessageBoxImage.Error);
+            }
+
+            SetBusy(false);
+
+            if (name is null)
+            {
+                Frontend.ShowMessageBox("No textures found. Name images after a material (brick.png, grass_normal.png) or pick a texture pack zip.", MessageBoxImage.Information);
+                return;
+            }
+
+            S.WorldCustomTextures = name;
+            S.WorldRealTextures = false;
+            S.WorldDarkTextures = false;
+            RefreshTextures();
+        }
+
+        private void RemoveTextures()
+        {
+            string? name = S.WorldCustomTextures;
+            if (String.IsNullOrEmpty(name))
+                return;
+
+            if (Frontend.ShowMessageBox($"Remove the texture pack \"{name}\"?", MessageBoxImage.Question, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                WorldPacks.DeleteTextures(name);
+            }
+            catch (Exception ex)
+            {
+                App.Logger.WriteException("WorldViewModel::RemoveTextures", ex);
+                Frontend.ShowMessageBox($"Couldn't remove it:\n\n{ex.Message}", MessageBoxImage.Error);
+                return;
+            }
+
+            if (App.Settings.Prop.WorldCustomTextures == name)
+                App.Settings.Prop.WorldCustomTextures = null;
+            S.WorldCustomTextures = null;
+            RefreshTextures();
         }
 
         public List<Integrations.Skies.GlossPatch.Level> GlossLevels { get; } = Integrations.Skies.GlossPatch.Levels.ToList();
@@ -201,6 +291,18 @@ namespace Spawntrap.UI.ViewModels.Settings
             set
             {
                 S.WorldBlur = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.PostProcess.Option> ColorCorrectionLevels { get; } = Integrations.Skies.PostProcess.ColorCorrectionLevels.ToList();
+
+        public Integrations.Skies.PostProcess.Option SelectedColorCorrection
+        {
+            get => ColorCorrectionLevels.FirstOrDefault(x => x.Value == App.Settings.Prop.WorldColorCorrection) ?? ColorCorrectionLevels.First(x => x.Value == 0);
+            set
+            {
+                App.Settings.Prop.WorldColorCorrection = value?.Value ?? 0;
                 PrepareSky();
             }
         }
@@ -388,7 +490,7 @@ namespace Spawntrap.UI.ViewModels.Settings
             s.WorldRealParticles = WorldPacks.HasRealParticles;
 
             foreach (string name in new[] { nameof(WaterDetail), nameof(RealParticles), nameof(SelectedGrass), nameof(SelectedAO), nameof(SelectedTerrain), nameof(RealSunMoon), nameof(SelectedShadows), nameof(SelectedWater), nameof(SelectedTone), nameof(SelectedSharpen), nameof(SelectedChroma), nameof(SelectedGrain),
-                nameof(SelectedColor), nameof(SelectedGloss), nameof(SelectedReflections), nameof(SelectedSkyReflection), nameof(SelectedFog), nameof(SelectedBloom), nameof(SelectedBlur), nameof(SelectedRays), nameof(SelectedGlow), nameof(SelectedEffect), nameof(GifVisibility), nameof(ReplaceGameSkies) })
+                nameof(SelectedColor), nameof(SelectedGloss), nameof(SelectedReflections), nameof(SelectedSkyReflection), nameof(SelectedFog), nameof(SelectedBloom), nameof(SelectedBlur), nameof(SelectedColorCorrection), nameof(SelectedRays), nameof(SelectedGlow), nameof(SelectedEffect), nameof(GifVisibility), nameof(ReplaceGameSkies) })
                 OnPropertyChanged(name);
 
             PrepareSky();

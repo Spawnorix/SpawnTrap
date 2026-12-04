@@ -743,7 +743,8 @@ namespace Spawntrap
         {
             const string LOG_IDENT = "Bootstrapper::CheckForUpdates";
             
-            if (Process.GetProcessesByName(App.ProjectName).Length > 1)
+            int self = Environment.ProcessId;
+            if (Process.GetProcessesByName(App.ProjectName).Any(p => p.Id != self && !Integrations.MultiInstance.IsBackgroundHelper(p.Id)))
             {
                 App.Logger.WriteLine(LOG_IDENT, $"More than one Spawntrap instance running, aborting update check");
                 return false;

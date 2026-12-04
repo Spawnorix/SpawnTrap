@@ -25,6 +25,8 @@ namespace Spawntrap.Integrations.Skies
         private static string StateFolder => Path.Combine(Paths.Base, "GameSkies");
         private static string ReplacedPath => Path.Combine(StateFolder, "replaced.json");
         private static string ScanPath => Path.Combine(StateFolder, "scan.bin");
+        private static string RulesPath => Path.Combine(StateFolder, "rules.txt");
+        private const int RulesVersion = 2;
 
         private class Thumb
         {
@@ -109,6 +111,13 @@ namespace Spawntrap.Integrations.Skies
             }
 
             status?.Invoke("Finding game skies...");
+
+            if (!File.Exists(RulesPath) || File.ReadAllText(RulesPath).Trim() != RulesVersion.ToString())
+            {
+                Restore();
+                Directory.CreateDirectory(StateFolder);
+                File.WriteAllText(RulesPath, RulesVersion.ToString());
+            }
 
             using var db = new WinSqlite(DatabasePath);
             var entries = db.FileEntries().Where(x => x.size >= MinEntrySize).ToList();
@@ -458,6 +467,7 @@ namespace Spawntrap.Integrations.Skies
             (float avg, float worst, int u, int[] perm)? Cap(int[] ring, int edge)
             {
                 (float avg, float worst, int u, int[] perm)? best = null;
+                float runnerUp = float.MaxValue;
                 for (int u = 0; u < items.Count; u++)
                 {
                     if (ring.Contains(u) || items[u].t.Side != items[ring[0]].t.Side)
@@ -466,6 +476,7 @@ namespace Spawntrap.Integrations.Skies
                     for (int k = 0; k < 4; k++)
                         for (int e = 0; e < 4; e++)
                             c[k, e] = Math.Min(Cost(ring[k], edge, u, e, false), Cost(ring[k], edge, u, e, true));
+                    (float avg, float worst, int u, int[] perm)? mine = null;
                     foreach (var perm in perms)
                     {
                         float total = 0, worst = 0;
@@ -474,10 +485,22 @@ namespace Spawntrap.Integrations.Skies
                             total += c[k, perm[k]];
                             worst = Math.Max(worst, c[k, perm[k]]);
                         }
-                        if (best is null || total / 4 < best.Value.avg)
-                            best = (total / 4, worst, u, perm);
+                        if (mine is null || total / 4 < mine.Value.avg)
+                            mine = (total / 4, worst, u, perm);
+                    }
+                    if (best is null || mine!.Value.avg < best.Value.avg)
+                    {
+                        if (best is not null)
+                            runnerUp = best.Value.avg;
+                        best = mine;
+                    }
+                    else
+                    {
+                        runnerUp = Math.Min(runnerUp, mine.Value.avg);
                     }
                 }
+                if (best is null || runnerUp - best.Value.avg < 3)
+                    return null;
                 return best;
             }
 

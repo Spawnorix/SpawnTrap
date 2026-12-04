@@ -55,6 +55,13 @@ namespace Spawntrap.Integrations.Skies
             new(0, "Game", 1f),
         };
 
+        public static readonly Option[] ColorCorrectionLevels =
+        {
+            new(1, "Off", 0f),
+            new(2, "Less", 0.5f),
+            new(0, "Game", 1f),
+        };
+
         public static readonly Option[] RaysLevels =
         {
             new(1, "Off", 0f),
@@ -73,10 +80,10 @@ namespace Spawntrap.Integrations.Skies
         };
 
         public record Settings(Tone? Tone, Option? Sharpen, Option? Chroma, Option? Grain,
-            Option? Bloom = null, Option? Blur = null, Option? Rays = null, GlowOption? Glow = null)
+            Option? Bloom = null, Option? Blur = null, Option? Rays = null, GlowOption? Glow = null, Option? ColorCorrection = null)
         {
             public bool Any => Tone is not null || Sharpen is not null || Chroma is not null || Grain is not null
-                || Bloom is not null || Blur is not null || Rays is not null || Glow is not null;
+                || Bloom is not null || Blur is not null || Rays is not null || Glow is not null || ColorCorrection is not null;
         }
 
         private static Option? Pick(Option[] levels, int value) => levels.FirstOrDefault(x => x.Value == value && x.Value > 0);
@@ -89,7 +96,8 @@ namespace Spawntrap.Integrations.Skies
             Pick(BloomLevels, App.Settings.Prop.WorldBloom),
             Pick(BlurLevels, App.Settings.Prop.WorldBlur),
             Pick(RaysLevels, App.Settings.Prop.WorldSunRays),
-            GlowLevels.FirstOrDefault(x => x.Value == App.Settings.Prop.WorldGlow && x.Value > 0));
+            GlowLevels.FirstOrDefault(x => x.Value == App.Settings.Prop.WorldGlow && x.Value > 0),
+            Pick(ColorCorrectionLevels, App.Settings.Prop.WorldColorCorrection));
 
         private static string? _template;
 
@@ -110,7 +118,7 @@ namespace Spawntrap.Integrations.Skies
 
         public static string Describe(Settings s) =>
             $"tone {s.Tone?.Key ?? "roblox"}, sharpen {s.Sharpen?.Label ?? "off"}, chroma {s.Chroma?.Label ?? "off"}, grain {s.Grain?.Label ?? "off"}, "
-            + $"bloom {s.Bloom?.Label ?? "game"}, blur {s.Blur?.Label ?? "game"}, sun rays {s.Rays?.Label ?? "game"}, glow {s.Glow?.Label ?? "game"}";
+            + $"bloom {s.Bloom?.Label ?? "game"}, blur {s.Blur?.Label ?? "game"}, sun rays {s.Rays?.Label ?? "game"}, glow {s.Glow?.Label ?? "game"}, color correction {s.ColorCorrection?.Label ?? "game"}";
 
         public static bool IsTarget(string name) => name.StartsWith("ImageProcess") && name != "ImageProcessAlphaFS";
 
@@ -139,6 +147,8 @@ namespace Spawntrap.Integrations.Skies
             Define("RAYSK", F(s.Rays?.Amount ?? 1f));
             Define("HAS_BLURK", s.Blur is null ? "0" : "1");
             Define("BLURK", F(s.Blur?.Amount ?? 1f));
+            Define("HAS_CCK", s.ColorCorrection is null ? "0" : "1");
+            Define("CCK", F(s.ColorCorrection?.Amount ?? 1f));
             Define("BLOOM", bloom ? "1" : "0");
             Define("FXCOMP", fxcomp ? "1" : "0");
             Define("BLUR", textures.Contains(1) ? "1" : "0");

@@ -242,6 +242,9 @@ float4 main(PostIn input) : SV_Target
     graded.x = dot(toned, P[2].xyz) + P[2].w;
     graded.y = dot(toned, P[3].xyz) + P[3].w;
     graded.z = dot(toned, P[4].xyz) + P[4].w;
+#if HAS_CCK
+    graded = lerp(toned, graded, CCK);
+#endif
 
     [branch] if (P[8].x < 1.0)
     {
