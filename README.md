@@ -1,44 +1,71 @@
 # Spawntrap
 
-A custom Roblox launcher for Windows. It installs and updates Roblox, applies your mods, and adds a few things on top:
+A Roblox launcher for Windows. You open Roblox through Spawntrap instead of the normal launcher. It keeps Roblox up to date, and adds settings for performance, how the game looks, and running more than one Roblox at a time.
 
-- **Performance presets**: Potato / Balanced / Max graphics in one click (only uses FastFlags Roblox still allows)
-- **Multi-instance**: run several Roblox windows at once
-- **World**: custom skyboxes and a dark texture pack (from Roblox_Util) that stay applied after Roblox updates
-- **Stats**: local play history (playtime, most played games, recent sessions). Nothing is sent anywhere.
+## Download
 
-There is no telemetry and no newsfeed.
+1. Download `Spawntrap.exe` from the [Releases page](https://github.com/Spawnorix/SpawnTrap/releases/latest).
+2. Run it and follow the installer.
+3. From then on, joining a game on the Roblox website opens it through Spawntrap.
 
-## Build
+You need Windows 10 or 11 and the [.NET 6 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/6.0). If you don't have it, Windows will offer to download it the first time you run Spawntrap.
 
-Needs the .NET 8 SDK (it builds the .NET 6 desktop app).
+Windows may show an "unrecognized app" warning, because the app isn't signed. Click **More info**, then **Run anyway**.
+
+Spawntrap updates itself when a new version comes out.
+
+## Features
+
+**Performance**
+- Graphics presets (Potato, Balanced, Max) in one click
+- FPS cap
+- Optional Windows and NVIDIA tweaks for Roblox, like higher process priority
+
+**Multiple Roblox windows**
+- Run more than one Roblox at the same time
+- Arrange the windows in a grid automatically
+
+**World** (how the game looks)
+- Custom skyboxes, including animated skies
+- Dark and realistic texture packs
+- Extra effects: shinier surfaces, better water, softer shadows, glow
+
+**Games**
+- Save different settings for different games. They switch automatically when you join that game.
+
+**Stats**
+- Your playtime, most played games and recent sessions. This stays on your PC.
+
+**Also**
+- Discord status showing the game you're playing
+- Export and import all your settings as one file
+- No ads, no tracking
+
+## Skies and textures
+
+Spawntrap doesn't come with sky or texture packs. To add your own, go to **World → Import packs** and pick a folder that contains a `skyboxes` and/or `darktextures` folder.
+
+## Is it allowed?
+
+Changing how Roblox looks (custom skies, textures, shader effects) is a client modification that Roblox doesn't officially allow. Use those features at your own risk. If a Roblox update breaks an effect, Spawntrap turns it off on its own and keeps everything else working.
+
+## Problems or ideas
+
+Open an issue on the [Issues page](https://github.com/Spawnorix/SpawnTrap/issues).
+
+## Building it yourself
+
+You need the .NET 8 SDK.
 
 ```
+git clone --recursive https://github.com/Spawnorix/SpawnTrap.git
+cd SpawnTrap
 dotnet publish .\Spawntrap\Spawntrap.csproj -p:PublishSingleFile=true -r win-x64 -c Release --self-contained false -o .\publish
 ```
 
-Run `publish\Spawntrap.exe` to install. `Spawntrap.exe -quiet` installs silently.
-
-## Packs
-
-Skies and textures live in `%LocalAppData%\Spawntrap\Packs`:
-
-```
-Packs\skyboxes\<Name>\sky512_{bk,dn,ft,lf,rt,up}.tex   (+ preview.png)
-Packs\darktextures\...                                 (same layout as PlatformContent\pc\textures)
-```
-
-Use **World → Import packs** and pick a folder that contains `skyboxes` and/or `darktextures`.
-
-## Animated sky and game skies
-
-- **World → Animated sky** rebuilds the sky shaders in Roblox's `shaders_d3d11.pack` with a moving effect (or a GIF) and puts the result in the Modifications folder. It shows in every game. The first build of a sky can take a minute; compiled shaders are cached in `%LocalAppData%\Spawntrap\SkyShaders`.
-- **World → Replace game skies** finds games' own skyboxes in Roblox's asset cache (`%LocalAppData%\Roblox\rbx-storage`) by matching the face edges, and rewrites them with the chosen sky on each launch. Play a game once so its sky is cached; it changes from the next launch. Turning it off deletes those cache entries so Roblox downloads the originals again.
-
-Both are client modifications Roblox doesn't allow; use them at your own risk.
+Then run `publish\Spawntrap.exe`.
 
 ## Credits
 
-The sharpening in World → Look is a port of AMD's [FidelityFX CAS](https://github.com/GPUOpen-Effects/FidelityFX-CAS), MIT license (see `Spawntrap\Resources\Skies\LICENSE-FidelityFX-CAS.txt`).
-
-The animated sky shaders, the shader pack patching and the cache checksum key come from [rbxcache](https://github.com/PirxcyFinal/rbxcache) by pirxcy, MIT license (see `Spawntrap\Resources\Skies\LICENSE-rbxcache.txt`).
+- The sharpening effect is based on AMD's [FidelityFX CAS](https://github.com/GPUOpen-Effects/FidelityFX-CAS) (MIT license).
+- The animated skies and shader patching are based on [rbxcache](https://github.com/PirxcyFinal/rbxcache) by pirxcy (MIT license).
