@@ -22,8 +22,11 @@ jobs:
     - name: Publish
       run: dotnet publish .\Spawntrap\Spawntrap.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:CommitHash=${{ github.sha }} -p:CommitRef=${{ github.ref_type }}/${{ github.ref_name }} -o out
 
+    - name: Name the exe after the version
+      run: Rename-Item out\Spawntrap.exe "Spawntrap-${{ github.ref_name }}.exe"
+
     - name: Create release
       uses: softprops/action-gh-release@v2
       with:
         name: Spawntrap ${{ github.ref_name }}
-        files: out/Spawntrap.exe
+        files: out/Spawntrap-${{ github.ref_name }}.exe

@@ -4,7 +4,7 @@ A Roblox launcher for Windows. You open Roblox through Spawntrap instead of the 
 
 ## Download
 
-1. Download `Spawntrap.exe` from the [Releases page](https://github.com/Spawnorix/SpawnTrap/releases/latest).
+1. Download the `Spawntrap-v….exe` file from the [Releases page](https://github.com/Spawnorix/SpawnTrap/releases/latest).
 2. Run it and follow the installer.
 3. From then on, joining a game on the Roblox website opens it through Spawntrap.
 

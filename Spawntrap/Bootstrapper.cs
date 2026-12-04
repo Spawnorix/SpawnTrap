@@ -786,17 +786,22 @@ namespace Spawntrap
 #else
                 var asset = releaseInfo.Assets!.FirstOrDefault(x => x.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) ?? releaseInfo.Assets![0];
 
-                string downloadLocation = Path.Combine(Paths.TempUpdates, asset.Name);
-
                 Directory.CreateDirectory(Paths.TempUpdates);
 
-                App.Logger.WriteLine(LOG_IDENT, $"Downloading {releaseInfo.TagName}...");
-                
-                if (!File.Exists(downloadLocation))
+                foreach (string stale in Directory.GetFiles(Paths.TempUpdates))
                 {
-                    var response = await App.HttpClient.GetAsync(asset.BrowserDownloadUrl);
+                    try { File.Delete(stale); } catch { }
+                }
 
-                    await using var fileStream = new FileStream(downloadLocation, FileMode.OpenOrCreate, FileAccess.Write);
+                string downloadLocation = Path.Combine(Paths.TempUpdates, $"Spawntrap-{releaseInfo.TagName}-{Guid.NewGuid():N}.exe");
+
+                App.Logger.WriteLine(LOG_IDENT, $"Downloading {releaseInfo.TagName}...");
+
+                using (var response = await App.HttpClient.GetAsync(asset.BrowserDownloadUrl))
+                {
+                    response.EnsureSuccessStatusCode();
+
+                    await using var fileStream = new FileStream(downloadLocation, FileMode.Create, FileAccess.Write);
                     await response.Content.CopyToAsync(fileStream);
                 }
 #endif
