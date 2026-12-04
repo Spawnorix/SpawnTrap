@@ -1,0 +1,294 @@
+<UserControl x:Class="Spawntrap.UI.Elements.Settings.WorldOptions"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:dmodels="clr-namespace:Spawntrap.UI.ViewModels.Settings"
+      mc:Ignorable="d"
+      d:DataContext="{d:DesignInstance dmodels:WorldViewModel}"
+      d:DesignHeight="900" d:DesignWidth="820">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="SkyTile">
+            <Button Style="{StaticResource SpawnTileButton}" Margin="0,0,10,10" Padding="0" Command="{Binding SelectCommand}" ToolTip="{Binding Name}">
+                <StackPanel>
+                    <Grid Height="96" ClipToBounds="True">
+                        <Border CornerRadius="10,10,0,0" Background="{DynamicResource ControlFillColorDefaultBrush}" />
+                        <Image Source="{Binding Preview, Mode=OneWay}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality">
+                            <Image.Clip>
+                                <RectangleGeometry Rect="0,0,400,96" RadiusX="10" RadiusY="10" />
+                            </Image.Clip>
+                        </Image>
+                        <ui:SymbolIcon Symbol="WeatherPartlyCloudyDay24" FontSize="28" Foreground="{DynamicResource SpawnMutedBrush}" Visibility="{Binding NoPreviewVisibility, Mode=OneWay}" />
+                    </Grid>
+                    <TextBlock Text="{Binding Name}" Margin="12,8,12,10" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
+        <Style x:Key="Row" TargetType="HeaderedContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="HeaderedContentControl">
+                        <Border x:Name="Line" BorderBrush="{DynamicResource SpawnPanelBorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="0,9,0,9" Background="Transparent">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="{TemplateBinding Header}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="{TemplateBinding Tag}" FontSize="11.5" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SpawnMutedBrush}" />
+                                </StackPanel>
+                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FirstRow" TargetType="HeaderedContentControl" BasedOn="{StaticResource Row}">
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+
+        <Style x:Key="Pick" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Width" Value="150" />
+            <Setter Property="Padding" Value="10,5,10,5" />
+            <Setter Property="DisplayMemberPath" Value="Label" />
+        </Style>
+
+        <Style x:Key="Group" TargetType="Border" BasedOn="{StaticResource SpawnCard}">
+            <Setter Property="Margin" Value="0,0,0,14" />
+            <Setter Property="Padding" Value="18,14,18,6" />
+        </Style>
+
+        <Style x:Key="GroupIcon" TargetType="ui:SymbolIcon" BasedOn="{StaticResource {x:Type ui:SymbolIcon}}">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="Foreground" Value="{DynamicResource SpawnAccentBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+
+        <Style x:Key="GroupTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+
+        <Style x:Key="GroupHint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="28,2,0,8" />
+            <Setter Property="Foreground" Value="{DynamicResource SpawnMutedBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <Border Style="{StaticResource SpawnCard}" Margin="0,14,0,0" Visibility="{Binding GuardVisibility, Mode=OneTime}">
+            <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon Symbol="ShieldError24" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" FontSize="20" />
+                <TextBlock Text="{Binding GuardNote, Mode=OneTime}" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Border CornerRadius="12" Padding="20,16" Margin="0,14,0,0" Background="{DynamicResource SpawnHeroBrush}" BorderBrush="{DynamicResource SpawnPanelBorderBrush}" BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Realistic preset" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock Text="Best all-round look in one click. Tweak below." Margin="0,3,0,0" Style="{StaticResource SpawnMuted}" />
+                </StackPanel>
+                <ui:Button Grid.Column="1" Icon="Sparkle24" Content="Apply" Appearance="Primary" Padding="18,8" Command="{Binding RealisticPresetCommand, Mode=OneTime}" />
+            </Grid>
+        </Border>
+
+        <Border Style="{StaticResource SpawnCard}" Margin="0,14,0,0" Visibility="{Binding BusyVisibility, Mode=OneWay}">
+            <StackPanel Orientation="Horizontal">
+                <ui:ProgressRing IsIndeterminate="True" Width="20" Height="20" />
+                <TextBlock Text="{Binding BusyText, Mode=OneWay}" Margin="12,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+
+        <Grid Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0">
+                <Border Style="{StaticResource Group}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="LeafOne24" Style="{StaticResource GroupIcon}" />
+                            <TextBlock Text="Surfaces" Style="{StaticResource GroupTitle}" />
+                        </StackPanel>
+                        <TextBlock Text="What the ground and parts look like" Style="{StaticResource GroupHint}" />
+                        <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Textures" Tag="Real scans, kept dark" IsEnabled="{Binding TexturesAvailable, Mode=OneWay}">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding TextureOptions, Mode=OneTime}" SelectedItem="{Binding SelectedTextures, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Terrain" Tag="Natural grass, sand, rock">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding TerrainLevels, Mode=OneTime}" SelectedItem="{Binding SelectedTerrain, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Grass" Tag="Patchy, varied blades">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding GrassLevels, Mode=OneTime}" SelectedItem="{Binding SelectedGrass, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Water" Tag="Ripples and sun glint">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding WaterLevels, Mode=OneTime}" SelectedItem="{Binding SelectedWater, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Water detail" Tag="Sharper rolling waves" IsEnabled="{Binding WaterDetailAvailable, Mode=OneTime}">
+                            <ui:ToggleSwitch IsChecked="{Binding WaterDetail, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Group}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Drop24" Style="{StaticResource GroupIcon}" />
+                            <TextBlock Text="Shine" Style="{StaticResource GroupTitle}" />
+                        </StackPanel>
+                        <TextBlock Text="Gloss and reflections. Needs Future lighting" Style="{StaticResource GroupHint}" />
+                        <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Gloss" Tag="Shinier everything">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding GlossLevels, Mode=OneTime}" SelectedItem="{Binding SelectedGloss, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Wet look" Tag="Rain-soaked, darker">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding WetLevels, Mode=OneTime}" SelectedItem="{Binding SelectedWet, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Reflections" Tag="Mirror the sky more">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding ReflectionLevels, Mode=OneTime}" SelectedItem="{Binding SelectedReflections, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Sky in reflections" Tag="No glare: no bright sun spots">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding SkyReflectionOptions, Mode=OneTime}" SelectedItem="{Binding SelectedSkyReflection, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Group}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="WeatherSunny24" Style="{StaticResource GroupIcon}" />
+                            <TextBlock Text="Light and shadow" Style="{StaticResource GroupTitle}" />
+                        </StackPanel>
+                        <TextBlock Text="Depth, shade and air" Style="{StaticResource GroupHint}" />
+                        <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Shadows" Tag="Softer edges">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding ShadowLevels, Mode=OneTime}" SelectedItem="{Binding SelectedShadows, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Ambient occlusion" Tag="Darker corners. High graphics">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding AoLevels, Mode=OneTime}" SelectedItem="{Binding SelectedAO, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Fog" Tag="Less fog, more shine">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding FogLevels, Mode=OneTime}" SelectedItem="{Binding SelectedFog, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Sun rays" Tag="Light shafts">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding RaysLevels, Mode=OneTime}" SelectedItem="{Binding SelectedRays, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2">
+                <Border Style="{StaticResource Group}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="LightbulbFilament24" Style="{StaticResource GroupIcon}" />
+                            <TextBlock Text="Glow" Style="{StaticResource GroupTitle}" />
+                        </StackPanel>
+                        <TextBlock Text="Bright lights and neon" Style="{StaticResource GroupHint}" />
+                        <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Bloom" Tag="How much glow">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding BloomLevels, Mode=OneTime}" SelectedItem="{Binding SelectedBloom, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Neon glow" Tag="Tight, colored, no haze">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding GlowLevels, Mode=OneTime}" SelectedItem="{Binding SelectedGlow, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Fire and smoke" Tag="Realistic flames, smoke, blasts" IsEnabled="{Binding RealParticlesAvailable, Mode=OneTime}">
+                            <ui:ToggleSwitch IsChecked="{Binding RealParticles, Mode=TwoWay}" />
+                        </HeaderedContentControl>                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Group}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="PaintBrush24" Style="{StaticResource GroupIcon}" />
+                            <TextBlock Text="Camera" Style="{StaticResource GroupTitle}" />
+                        </StackPanel>
+                        <TextBlock Text="Color and lens, over every game" Style="{StaticResource GroupHint}" />
+                        <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Tone" Tag="Light and color curve">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding ToneOptions, Mode=OneTime}" SelectedItem="{Binding SelectedTone, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Color" Tag="Color grade">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding ColorOptions, Mode=OneTime}" SelectedItem="{Binding SelectedColor, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Sharpen" Tag="Crisper edges">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding SharpenLevels, Mode=OneTime}" SelectedItem="{Binding SelectedSharpen, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Lens fringe" Tag="Color split at edges">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding ChromaLevels, Mode=OneTime}" SelectedItem="{Binding SelectedChroma, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Film grain" Tag="Subtle moving grain">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding GrainLevels, Mode=OneTime}" SelectedItem="{Binding SelectedGrain, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Blur" Tag="The game's blur and focus">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding BlurLevels, Mode=OneTime}" SelectedItem="{Binding SelectedBlur, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Group}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="WeatherMoon24" Style="{StaticResource GroupIcon}" />
+                            <TextBlock Text="Sky" Style="{StaticResource GroupTitle}" />
+                        </StackPanel>
+                        <TextBlock Text="Pick a sky picture below" Style="{StaticResource GroupHint}" />
+                        <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Real sun and moon" Tag="Photo moon, glowing sun" IsEnabled="{Binding SunMoonAvailable, Mode=OneTime}">
+                            <ui:ToggleSwitch IsChecked="{Binding RealSunMoon, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Replace game skies" Tag="Even in games with their own">
+                            <ui:ToggleSwitch IsChecked="{Binding ReplaceGameSkies, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Moving sky" Tag="Animated. Best on NVIDIA">
+                            <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding Effects, Mode=OneTime}" SelectedItem="{Binding SelectedEffect, Mode=TwoWay}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="GIF" Tag="{Binding GifName, Mode=OneWay}" Visibility="{Binding GifVisibility, Mode=OneWay}">
+                            <ui:Button Icon="Image24" Content="Pick GIF" Command="{Binding PickGifCommand, Mode=OneTime}" />
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Text="SKIES" Style="{StaticResource SpawnSectionTitle}" Margin="2,8,0,10" />
+        <ItemsControl ItemsSource="{Binding Skies, Mode=OneWay}" ItemTemplate="{StaticResource SkyTile}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="4" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <StackPanel Visibility="{Binding RealisticSkiesVisibility, Mode=OneWay}">
+            <TextBlock Text="REALISTIC SKIES" Style="{StaticResource SpawnSectionTitle}" />
+            <TextBlock Text="Real photo skies, kept dark." Style="{StaticResource SpawnMuted}" />
+            <ItemsControl Margin="0,10,0,0" ItemsSource="{Binding RealisticSkies, Mode=OneWay}" ItemTemplate="{StaticResource SkyTile}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="4" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

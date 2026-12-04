@@ -1,0 +1,114 @@
+<ui:UiPage x:Class="Spawntrap.UI.Elements.Settings.Pages.PerformancePage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:controls="clr-namespace:Spawntrap.UI.Elements.Controls"
+      xmlns:dmodels="clr-namespace:Spawntrap.UI.ViewModels.Settings"
+      mc:Ignorable="d"
+      d:DataContext="{d:DesignInstance dmodels:PerformanceViewModel}"
+      d:DesignHeight="600" d:DesignWidth="800"
+      Title="PerformancePage"
+      Scrollable="True">
+
+    <StackPanel Margin="0,0,24,20">
+        <TextBlock Text="Pick a graphics preset. Applies next launch." Style="{StaticResource SpawnMuted}" />
+
+        <TextBlock Text="PRESET" Style="{StaticResource SpawnSectionTitle}" />
+        <ItemsControl ItemsSource="{Binding Presets, Mode=OneTime}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="4" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Style="{StaticResource SpawnTileButton}" Margin="0,0,10,0" Padding="16,16" Command="{Binding SelectCommand}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Tag}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SpawnAccentBrush}" />
+                            <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="Bold" Margin="0,4,0,6" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SpawnMutedBrush}" MinHeight="48" />
+                        </StackPanel>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Text="Uses only flags Roblox still allows." Margin="2,10,0,0" FontSize="12" Style="{StaticResource SpawnMuted}" />
+
+        <TextBlock Text="FPS" Style="{StaticResource SpawnSectionTitle}" />
+        <controls:OptionControl
+            Header="FPS cap"
+            Description="Every game. Steadier frames.">
+            <ComboBox Width="150" ItemsSource="{Binding FpsCapNames, Mode=OneTime}" SelectedIndex="{Binding FpsCapIndex, Mode=TwoWay}" />
+        </controls:OptionControl>
+
+        <TextBlock Text="MULTI-INSTANCE" Style="{StaticResource SpawnSectionTitle}" />
+        <controls:OptionControl
+            Header="Run multiple Roblox windows"
+            Description="Open more than one client at once. Close Roblox first after turning on.">
+            <ui:ToggleSwitch IsChecked="{Binding MultiInstanceEnabled, Mode=TwoWay}" />
+        </controls:OptionControl>
+        <controls:OptionControl
+            Header="Pause Spawntrap"
+            Description="Plain Roblox. Lighter for extra clients.">
+            <ui:ToggleSwitch IsChecked="{Binding Paused, Mode=TwoWay}" />
+        </controls:OptionControl>
+        <controls:OptionControl
+            Header="Tile windows"
+            Description="{Binding TileNote, Mode=OneTime}"
+            IsEnabled="{Binding MultiInstanceEnabled, Mode=OneWay}">
+            <ui:ToggleSwitch IsChecked="{Binding TileWindows, Mode=TwoWay}" />
+        </controls:OptionControl>
+        <controls:OptionControl
+            Header="Close Roblox's tray app"
+            Description="Nothing left running after you quit."
+            IsEnabled="{Binding MultiInstanceEnabled, Mode=OneWay}">
+            <ui:ToggleSwitch IsChecked="{Binding CloseRobloxTray, Mode=TwoWay}" />
+        </controls:OptionControl>
+
+        <TextBlock Text="ROBLOX PROCESS" Style="{StaticResource SpawnSectionTitle}" />
+        <TextBlock Text="Applied each launch from Spawntrap." Margin="2,0,0,8" FontSize="12" Style="{StaticResource SpawnMuted}" />
+        <controls:OptionControl
+            Header="CPU priority"
+            Description="High gives Roblox the CPU first.">
+            <ComboBox Width="150" SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="Normal" />
+                <ComboBoxItem Content="Above normal" />
+                <ComboBoxItem Content="High" />
+            </ComboBox>
+        </controls:OptionControl>
+        <controls:OptionControl
+            Header="No background throttling"
+            Description="Full speed when unfocused or minimized.">
+            <ui:ToggleSwitch IsChecked="{Binding NoThrottle, Mode=TwoWay}" />
+        </controls:OptionControl>
+        <controls:OptionControl
+            Header="Keep off core 0"
+            Description="Avoids the core Windows is busiest on.">
+            <ui:ToggleSwitch IsChecked="{Binding SkipCore0, Mode=TwoWay}" />
+        </controls:OptionControl>
+
+        <TextBlock Text="GRAPHICS DRIVER" Style="{StaticResource SpawnSectionTitle}" />
+        <TextBlock Text="NVIDIA only. Saved instantly; restart Roblox after." Margin="2,0,0,8" FontSize="12" Style="{StaticResource SpawnMuted}" />
+        <controls:OptionControl
+            Header="Threaded optimization"
+            Description="{Binding NvidiaNote, Mode=OneTime}"
+            IsEnabled="{Binding NvidiaAvailable, Mode=OneTime}">
+            <ui:ToggleSwitch IsChecked="{Binding ThreadedOptimization, Mode=TwoWay}" />
+        </controls:OptionControl>
+        <controls:OptionControl
+            Header="Low latency mode"
+            Description="Less input lag. May cost a few FPS."
+            IsEnabled="{Binding NvidiaAvailable, Mode=OneTime}">
+            <ui:ToggleSwitch IsChecked="{Binding LowLatency, Mode=TwoWay}" />
+        </controls:OptionControl>
+        <controls:OptionControl
+            Header="Max performance power"
+            Description="GPU keeps full clocks. Steadier frames."
+            IsEnabled="{Binding NvidiaAvailable, Mode=OneTime}">
+            <ui:ToggleSwitch IsChecked="{Binding MaxPower, Mode=TwoWay}" />
+        </controls:OptionControl>
+    </StackPanel>
+</ui:UiPage>

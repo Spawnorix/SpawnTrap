@@ -1,0 +1,115 @@
+<ui:UiPage x:Class="Spawntrap.UI.Elements.Settings.Pages.StatsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:controls="clr-namespace:Spawntrap.UI.Elements.Controls"
+      xmlns:dmodels="clr-namespace:Spawntrap.UI.ViewModels.Settings"
+      mc:Ignorable="d"
+      d:DataContext="{d:DesignInstance dmodels:StatsViewModel}"
+      d:DesignHeight="600" d:DesignWidth="800"
+      Title="StatsPage"
+      Scrollable="True">
+
+    <StackPanel Margin="0,0,24,20">
+        <Grid>
+            <TextBlock Text="Your play history. Stays on this PC." Style="{StaticResource SpawnMuted}" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <ui:Button Icon="ArrowSync24" Content="Refresh" Margin="0,0,8,0" Command="{Binding RefreshCommand, Mode=OneTime}" />
+                <ui:Button Icon="Delete24" Content="Clear" Appearance="Danger" Command="{Binding ClearCommand, Mode=OneTime}" />
+            </StackPanel>
+        </Grid>
+
+        <Border Style="{StaticResource SpawnCard}" Margin="0,14,0,0" Visibility="{Binding TrackingWarningVisibility, Mode=OneTime}">
+            <TextBlock Style="{StaticResource SpawnMuted}" Text="Activity tracking is off (Integrations), so nothing gets recorded." />
+        </Border>
+
+        <TextBlock Text="OVERVIEW" Style="{StaticResource SpawnSectionTitle}" />
+        <UniformGrid Columns="4">
+            <Border Style="{StaticResource SpawnCard}" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="{Binding Summary.TotalPlaytime, Mode=OneWay}" Style="{StaticResource SpawnStatValue}" />
+                    <TextBlock Text="Total" Style="{StaticResource SpawnStatLabel}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SpawnCard}" Margin="4,0,4,0">
+                <StackPanel>
+                    <TextBlock Text="{Binding Summary.WeekPlaytime, Mode=OneWay}" Style="{StaticResource SpawnStatValue}" />
+                    <TextBlock Text="Last 7 days" Style="{StaticResource SpawnStatLabel}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SpawnCard}" Margin="4,0,4,0">
+                <StackPanel>
+                    <TextBlock Text="{Binding Summary.SessionCount, Mode=OneWay}" Style="{StaticResource SpawnStatValue}" />
+                    <TextBlock Text="Sessions" Style="{StaticResource SpawnStatLabel}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SpawnCard}" Margin="8,0,0,0">
+                <StackPanel>
+                    <TextBlock Text="{Binding Summary.GameCount, Mode=OneWay}" Style="{StaticResource SpawnStatValue}" />
+                    <TextBlock Text="Games" Style="{StaticResource SpawnStatLabel}" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <Border Style="{StaticResource SpawnCard}" Margin="0,14,0,0" Visibility="{Binding EmptyVisibility, Mode=OneWay}">
+            <TextBlock Style="{StaticResource SpawnMuted}" Text="No sessions yet. Launch with Spawntrap and play." />
+        </Border>
+
+        <StackPanel Visibility="{Binding DataVisibility, Mode=OneWay}">
+            <TextBlock Text="MOST PLAYED" Style="{StaticResource SpawnSectionTitle}" />
+            <Border Style="{StaticResource SpawnCard}" Padding="18,8">
+                <ItemsControl ItemsSource="{Binding Summary.TopGames, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding Name, Mode=OneWay}" /><Run Text="{Binding Detail, StringFormat='   {0}', Mode=OneWay}" FontWeight="Normal" FontSize="12" Foreground="{DynamicResource SpawnMutedBrush}" />
+                                </TextBlock>
+                                <TextBlock Grid.Column="1" Text="{Binding Playtime}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource SpawnAccentBrush}" />
+                                <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Style="{StaticResource SpawnBar}" Value="{Binding Percent, Mode=OneWay}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <TextBlock Text="RECENT SESSIONS" Style="{StaticResource SpawnSectionTitle}" />
+            <Border Style="{StaticResource SpawnCard}" Padding="6">
+                <ItemsControl ItemsSource="{Binding Summary.Recent, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="12,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="170" />
+                                    <ColumnDefinition Width="80" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource SpawnMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource SpawnMutedBrush}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="{Binding Duration}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </StackPanel>
+
+        <TextBlock Text="SETTINGS" Style="{StaticResource SpawnSectionTitle}" />
+        <controls:OptionControl Header="Record sessions" Description="Save each game you play to your stats.">
+            <ui:ToggleSwitch IsChecked="{Binding RecordEnabled, Mode=TwoWay}" />
+        </controls:OptionControl>
+    </StackPanel>
+</ui:UiPage>

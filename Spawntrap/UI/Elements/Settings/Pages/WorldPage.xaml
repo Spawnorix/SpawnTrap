@@ -1,0 +1,38 @@
+﻿<ui:UiPage x:Class="Spawntrap.UI.Elements.Settings.Pages.WorldPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:settings="clr-namespace:Spawntrap.UI.Elements.Settings"
+      xmlns:dmodels="clr-namespace:Spawntrap.UI.ViewModels.Settings"
+      mc:Ignorable="d"
+      d:DataContext="{d:DesignInstance dmodels:WorldViewModel}"
+      d:DesignHeight="600" d:DesignWidth="800"
+      Title="WorldPage"
+      Scrollable="True">
+
+    <StackPanel Margin="0,0,24,20">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Custom skies and textures. Survives Roblox updates." Style="{StaticResource SpawnMuted}" />
+                <TextBlock Text="{Binding PackSummary, Mode=OneWay}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource SpawnAccentBrush}" />
+            </StackPanel>
+            <ui:Button Grid.Column="1" Margin="0,0,8,0" Icon="ArrowImport24" Content="Import packs" Command="{Binding ImportCommand, Mode=OneTime}" />
+            <ui:Button Grid.Column="2" Icon="Folder24" Content="Open folder" Command="{Binding OpenFolderCommand, Mode=OneTime}" />
+        </Grid>
+
+        <Border Style="{StaticResource SpawnCard}" Margin="0,14,0,0" Visibility="{Binding NoPacksVisibility, Mode=OneWay}">
+            <TextBlock Style="{StaticResource SpawnMuted}" Text="No packs yet. Hit Import packs and pick your Roblox_Util folder." />
+        </Border>
+
+        <TextBlock Text="Games in the Games tab use their own preset instead." Margin="0,10,0,0" FontSize="12" Style="{StaticResource SpawnMuted}" />
+
+        <settings:WorldOptions />
+    </StackPanel>
+</ui:UiPage>

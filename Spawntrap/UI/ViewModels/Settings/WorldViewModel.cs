@@ -1,0 +1,570 @@
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
+
+using CommunityToolkit.Mvvm.Input;
+
+namespace Spawntrap.UI.ViewModels.Settings
+{
+    public class SkyOption : NotifyPropertyChangedViewModel
+    {
+        public string Name { get; init; } = "";
+        public string? PreviewPath { get; init; }
+        public BitmapSource? Preview { get; set; }
+        public bool IsDefault { get; init; }
+        public bool IsSelected { get; set; }
+        public ICommand SelectCommand { get; init; } = null!;
+        public Visibility NoPreviewVisibility => Preview is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public class WorldViewModel : NotifyPropertyChangedViewModel
+    {
+        private readonly Models.Persistable.Settings? _target;
+
+        private Models.Persistable.Settings S => _target ?? App.Settings.Prop;
+
+        public bool IsGamePreset => _target is not null;
+        public List<SkyOption> Skies { get; private set; } = new();
+        public List<SkyOption> RealisticSkies { get; private set; } = new();
+        public Visibility RealisticSkiesVisibility => RealisticSkies.Any() ? Visibility.Visible : Visibility.Collapsed;
+
+        private IEnumerable<SkyOption> AllSkies => Skies.Concat(RealisticSkies);
+
+        public bool Busy { get; private set; }
+        public string BusyText { get; private set; } = "";
+        public Visibility BusyVisibility => Busy ? Visibility.Visible : Visibility.Collapsed;
+
+        public Visibility NoPacksVisibility => Skies.Count <= 1 && !RealisticSkies.Any() && !WorldPacks.HasDarkTextures && !WorldPacks.HasRealTextures ? Visibility.Visible : Visibility.Collapsed;
+
+        public string PackSummary
+        {
+            get
+            {
+                int skies = Skies.Count - 1 + RealisticSkies.Count;
+                string tex = WorldPacks.HasRealTextures ? "realistic textures ready" : WorldPacks.HasDarkTextures ? "dark textures ready" : "no texture pack";
+                return $"{skies} {(skies == 1 ? "sky" : "skies")}  •  {tex}";
+            }
+        }
+
+        public bool TexturesAvailable => WorldPacks.HasDarkTextures || WorldPacks.HasRealTextures;
+
+        public List<EffectOption> TextureOptions { get; } = new List<EffectOption> { new(null, "Default") }
+            .Concat(WorldPacks.HasDarkTextures ? new[] { new EffectOption("dark", "Dark") } : Array.Empty<EffectOption>())
+            .Concat(WorldPacks.HasRealTextures ? new[] { new EffectOption("real", "Realistic dark") } : Array.Empty<EffectOption>())
+            .ToList();
+
+        public EffectOption SelectedTextures
+        {
+            get
+            {
+                string? key = S.WorldRealTextures ? "real" : S.WorldDarkTextures ? "dark" : null;
+                return TextureOptions.FirstOrDefault(x => x.Key == key) ?? TextureOptions[0];
+            }
+            set
+            {
+                S.WorldRealTextures = value?.Key == "real";
+                S.WorldDarkTextures = value?.Key is "dark" or "real";
+            }
+        }
+
+        public List<Integrations.Skies.GlossPatch.Level> GlossLevels { get; } = Integrations.Skies.GlossPatch.Levels.ToList();
+
+        public Integrations.Skies.GlossPatch.Level SelectedGloss
+        {
+            get => GlossLevels.FirstOrDefault(x => x.Value == S.WorldGloss) ?? GlossLevels[0];
+            set
+            {
+                S.WorldGloss = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.GlossPatch.Level> ReflectionLevels { get; } = Integrations.Skies.GlossPatch.ReflectionLevels.ToList();
+
+        public Integrations.Skies.GlossPatch.Level SelectedReflections
+        {
+            get => ReflectionLevels.FirstOrDefault(x => x.Value == S.WorldReflections) ?? ReflectionLevels[0];
+            set
+            {
+                S.WorldReflections = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.SkyReflections.Option> SkyReflectionOptions { get; } = Integrations.Skies.SkyReflections.Options.ToList();
+
+        public Integrations.Skies.SkyReflections.Option SelectedSkyReflection
+        {
+            get => SkyReflectionOptions.FirstOrDefault(x => (int)x.Value == S.WorldSkyReflectionMode) ?? SkyReflectionOptions[0];
+            set
+            {
+                S.WorldSkyReflectionMode = (int)(value?.Value ?? Integrations.Skies.SkyReflections.Mode.Full);
+                PrepareSky();
+            }
+        }
+
+        public List<EffectOption> ColorOptions { get; } = new[] { new EffectOption(null, "Off") }
+            .Concat(Integrations.Skies.ColorGrade.Presets.Select(x => new EffectOption(x.Key, x.Label)))
+            .ToList();
+
+        public EffectOption SelectedColor
+        {
+            get => ColorOptions.FirstOrDefault(x => x.Key == S.WorldColor) ?? ColorOptions[0];
+            set
+            {
+                S.WorldColor = value?.Key;
+                PrepareSky();
+            }
+        }
+
+        public List<EffectOption> ToneOptions { get; } = new[] { new EffectOption(null, "Roblox") }
+            .Concat(Integrations.Skies.PostProcess.Tones.Select(x => new EffectOption(x.Key, x.Label)))
+            .ToList();
+
+        public EffectOption SelectedTone
+        {
+            get => ToneOptions.FirstOrDefault(x => x.Key == S.WorldTone) ?? ToneOptions[0];
+            set
+            {
+                S.WorldTone = value?.Key;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.PostProcess.Option> SharpenLevels { get; } = Integrations.Skies.PostProcess.SharpenLevels.ToList();
+
+        public Integrations.Skies.PostProcess.Option SelectedSharpen
+        {
+            get => SharpenLevels.FirstOrDefault(x => x.Value == S.WorldSharpen) ?? SharpenLevels[0];
+            set
+            {
+                S.WorldSharpen = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.PostProcess.Option> ChromaLevels { get; } = Integrations.Skies.PostProcess.ChromaLevels.ToList();
+
+        public Integrations.Skies.PostProcess.Option SelectedChroma
+        {
+            get => ChromaLevels.FirstOrDefault(x => x.Value == S.WorldChroma) ?? ChromaLevels[0];
+            set
+            {
+                S.WorldChroma = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.PostProcess.Option> GrainLevels { get; } = Integrations.Skies.PostProcess.GrainLevels.ToList();
+
+        public Integrations.Skies.PostProcess.Option SelectedGrain
+        {
+            get => GrainLevels.FirstOrDefault(x => x.Value == S.WorldGrain) ?? GrainLevels[0];
+            set
+            {
+                S.WorldGrain = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.FogPatch.Option> FogLevels { get; } = Integrations.Skies.FogPatch.Levels.ToList();
+
+        public Integrations.Skies.FogPatch.Option SelectedFog
+        {
+            get => FogLevels.FirstOrDefault(x => x.Value == S.WorldFog) ?? FogLevels[0];
+            set
+            {
+                S.WorldFog = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.PostProcess.Option> BloomLevels { get; } = Integrations.Skies.PostProcess.BloomLevels.ToList();
+
+        public Integrations.Skies.PostProcess.Option SelectedBloom
+        {
+            get => BloomLevels.FirstOrDefault(x => x.Value == S.WorldBloom) ?? BloomLevels.First(x => x.Value == 0);
+            set
+            {
+                S.WorldBloom = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.PostProcess.Option> BlurLevels { get; } = Integrations.Skies.PostProcess.BlurLevels.ToList();
+
+        public Integrations.Skies.PostProcess.Option SelectedBlur
+        {
+            get => BlurLevels.FirstOrDefault(x => x.Value == S.WorldBlur) ?? BlurLevels.First(x => x.Value == 0);
+            set
+            {
+                S.WorldBlur = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.PostProcess.Option> RaysLevels { get; } = Integrations.Skies.PostProcess.RaysLevels.ToList();
+
+        public Integrations.Skies.PostProcess.Option SelectedRays
+        {
+            get => RaysLevels.FirstOrDefault(x => x.Value == S.WorldSunRays) ?? RaysLevels.First(x => x.Value == 0);
+            set
+            {
+                S.WorldSunRays = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.PostProcess.GlowOption> GlowLevels { get; } = Integrations.Skies.PostProcess.GlowLevels.ToList();
+
+        public Integrations.Skies.PostProcess.GlowOption SelectedGlow
+        {
+            get => GlowLevels.FirstOrDefault(x => x.Value == S.WorldGlow) ?? GlowLevels[0];
+            set
+            {
+                S.WorldGlow = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.ShadowPatch.Option> ShadowLevels { get; } = Integrations.Skies.ShadowPatch.Levels.ToList();
+
+        public Integrations.Skies.ShadowPatch.Option SelectedShadows
+        {
+            get => ShadowLevels.FirstOrDefault(x => x.Value == S.WorldShadows) ?? ShadowLevels[0];
+            set
+            {
+                S.WorldShadows = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.WaterPatch.Option> WaterLevels { get; } = Integrations.Skies.WaterPatch.Levels.ToList();
+
+        public Integrations.Skies.WaterPatch.Option SelectedWater
+        {
+            get => WaterLevels.FirstOrDefault(x => x.Value == S.WorldWater) ?? WaterLevels[0];
+            set
+            {
+                S.WorldWater = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.TerrainPatch.Option> TerrainLevels { get; } = Integrations.Skies.TerrainPatch.Levels.ToList();
+
+        public Integrations.Skies.TerrainPatch.Option SelectedTerrain
+        {
+            get => TerrainLevels.FirstOrDefault(x => x.Value == S.WorldTerrain) ?? TerrainLevels[0];
+            set
+            {
+                S.WorldTerrain = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.GrassPatch.Option> GrassLevels { get; } = Integrations.Skies.GrassPatch.Levels.ToList();
+
+        public Integrations.Skies.GrassPatch.Option SelectedGrass
+        {
+            get => GrassLevels.FirstOrDefault(x => x.Value == S.WorldGrass) ?? GrassLevels[0];
+            set
+            {
+                S.WorldGrass = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.WetPatch.Option> WetLevels { get; } = Integrations.Skies.WetPatch.Levels.ToList();
+
+        public Integrations.Skies.WetPatch.Option SelectedWet
+        {
+            get => WetLevels.FirstOrDefault(x => x.Value == S.WorldWet) ?? WetLevels[0];
+            set
+            {
+                S.WorldWet = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.AoPatch.Option> AoLevels { get; } = Integrations.Skies.AoPatch.Levels.ToList();
+
+        public Integrations.Skies.AoPatch.Option SelectedAO
+        {
+            get => AoLevels.FirstOrDefault(x => x.Value == S.WorldAO) ?? AoLevels[0];
+            set
+            {
+                S.WorldAO = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
+        public bool SunMoonAvailable => WorldPacks.HasSunMoon;
+
+        public bool RealSunMoon
+        {
+            get => S.WorldSunMoon;
+            set => S.WorldSunMoon = value;
+        }
+
+        public bool WaterDetailAvailable => WorldPacks.HasWaterDetail;
+
+        public bool WaterDetail
+        {
+            get => S.WorldWaterDetail;
+            set => S.WorldWaterDetail = value;
+        }
+
+        public bool RealParticlesAvailable => WorldPacks.HasRealParticles;
+
+        public bool RealParticles
+        {
+            get => S.WorldRealParticles;
+            set => S.WorldRealParticles = value;
+        }
+
+        public bool ReplaceGameSkies
+        {
+            get => S.WorldReplaceGameSkies;
+            set => S.WorldReplaceGameSkies = value;
+        }
+
+        public record EffectOption(string? Key, string Label);
+
+        public List<EffectOption> Effects { get; } = new[] { new EffectOption(null, "Off") }
+            .Concat(Integrations.Skies.SkyEffect.Offered.Select(x => new EffectOption(x.Key, x.Label)))
+            .ToList();
+
+        public EffectOption SelectedEffect
+        {
+            get => Effects.FirstOrDefault(x => x.Key == S.WorldSkyEffect) ?? Effects[0];
+            set
+            {
+                S.WorldSkyEffect = value?.Key;
+                OnPropertyChanged(nameof(GifVisibility));
+
+                if (value?.Key == "gif" && S.WorldSkyGif is null)
+                    PickGif();
+                else
+                    PrepareSky();
+            }
+        }
+
+        public Visibility GifVisibility => S.WorldSkyEffect == "gif" ? Visibility.Visible : Visibility.Collapsed;
+
+        public string GifName => S.WorldSkyGif is { } gif ? Path.GetFileName(gif) : "No GIF picked";
+
+        public ICommand PickGifCommand => new RelayCommand(PickGif);
+
+        public ICommand RealisticPresetCommand => new RelayCommand(ApplyRealisticPreset);
+
+        private void ApplyRealisticPreset()
+        {
+            var s = S;
+            s.WorldTone = "filmic";
+            s.WorldSharpen = 1;
+            s.WorldChroma = 1;
+            s.WorldGrain = 1;
+            s.WorldColor = "natural";
+            s.WorldGloss = 3;
+            s.WorldReflections = 3;
+            s.WorldSkyReflectionMode = (int)Integrations.Skies.SkyReflections.Mode.NoMoon;
+            s.WorldFog = 1;
+            s.WorldBloom = 0;
+            s.WorldBlur = 0;
+            s.WorldSunRays = 0;
+            s.WorldGlow = 1;
+            s.WorldSkyEffect = null;
+            s.WorldReplaceGameSkies = false;
+            s.WorldShadows = 1;
+            s.WorldWater = 1;
+            s.WorldAO = 1;
+            s.WorldTerrain = 1;
+            s.WorldGrass = 1;
+            s.WorldSunMoon = WorldPacks.HasSunMoon;
+            s.WorldWaterDetail = WorldPacks.HasWaterDetail;
+            s.WorldRealParticles = WorldPacks.HasRealParticles;
+
+            foreach (string name in new[] { nameof(WaterDetail), nameof(RealParticles), nameof(SelectedGrass), nameof(SelectedAO), nameof(SelectedTerrain), nameof(RealSunMoon), nameof(SelectedShadows), nameof(SelectedWater), nameof(SelectedTone), nameof(SelectedSharpen), nameof(SelectedChroma), nameof(SelectedGrain),
+                nameof(SelectedColor), nameof(SelectedGloss), nameof(SelectedReflections), nameof(SelectedSkyReflection), nameof(SelectedFog), nameof(SelectedBloom), nameof(SelectedBlur), nameof(SelectedRays), nameof(SelectedGlow), nameof(SelectedEffect), nameof(GifVisibility), nameof(ReplaceGameSkies) })
+                OnPropertyChanged(name);
+
+            PrepareSky();
+        }
+
+        public ICommand ImportCommand => new RelayCommand(Import);
+        public ICommand OpenFolderCommand => new RelayCommand(OpenFolder);
+
+        private void PickGif()
+        {
+            using var dialog = new System.Windows.Forms.OpenFileDialog
+            {
+                Filter = "GIF|*.gif",
+                Title = "Pick a GIF for the sky"
+            };
+
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                return;
+
+            S.WorldSkyGif = dialog.FileName;
+            OnPropertyChanged(nameof(GifName));
+            PrepareSky();
+        }
+
+        private async void PrepareSky()
+        {
+            if (_target is not null)
+                return;
+
+            if ((String.IsNullOrEmpty(S.WorldSkyEffect) && S.WorldGloss == 0 && S.WorldReflections == 0 && S.WorldColor is null && !Integrations.Skies.PostProcess.Current.Any && S.WorldSkyReflectionMode == 0 && S.WorldFog == 0 && S.WorldShadows == 0 && S.WorldWater == 0 && S.WorldTerrain == 0 && S.WorldWet == 0 && S.WorldAO == 0 && S.WorldGrass == 0) || Busy)
+                return;
+
+            string? versionDirectory = Integrations.Skies.AnimatedSky.CurrentVersionDirectory;
+            SetBusy(true, String.IsNullOrEmpty(S.WorldSkyEffect) ? "Adding gloss..." : "Building sky... (first time can take a minute)");
+
+            await Task.Run(() => Integrations.Skies.AnimatedSky.Sync(versionDirectory, text =>
+                Application.Current.Dispatcher.BeginInvoke(() => SetBusy(true, text + "..."))));
+
+            SetBusy(false);
+        }
+
+        private static readonly List<Integrations.Skies.ShaderGuard.Broken> _broken =
+            Integrations.Skies.AnimatedSky.Broken(Integrations.Skies.AnimatedSky.CurrentVersionDirectory);
+
+        public Visibility GuardVisibility => _broken.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        public string GuardNote => $"Roblox update broke: {String.Join(", ", _broken.Select(b => b.Effect))}. Off until fixed.";
+
+        public WorldViewModel(Models.Persistable.Settings? target = null)
+        {
+            _target = target;
+            LoadSkies();
+        }
+
+        private void LoadSkies()
+        {
+            var list = new List<SkyOption>
+            {
+                new()
+                {
+                    Name = "Default",
+                    IsDefault = true,
+                    IsSelected = String.IsNullOrEmpty(S.WorldSky),
+                    SelectCommand = new RelayCommand(() => Select(null))
+                }
+            };
+
+            var realistic = new List<SkyOption>();
+
+            foreach (var sky in WorldPacks.GetSkies())
+            {
+                (sky.Realistic ? realistic : list).Add(new SkyOption
+                {
+                    Name = sky.Name,
+                    PreviewPath = sky.PreviewPath,
+                    IsSelected = S.WorldSky == sky.Name,
+                    SelectCommand = new RelayCommand(() => Select(sky.Name))
+                });
+            }
+
+            Skies = list;
+            RealisticSkies = realistic;
+            OnPropertyChanged(nameof(Skies));
+            OnPropertyChanged(nameof(RealisticSkies));
+            OnPropertyChanged(nameof(RealisticSkiesVisibility));
+            OnPropertyChanged(nameof(PackSummary));
+            OnPropertyChanged(nameof(NoPacksVisibility));
+            OnPropertyChanged(nameof(TexturesAvailable));
+
+            foreach (var option in AllSkies.Where(x => x.PreviewPath is not null))
+            {
+                var target = option;
+                Task.Run(() =>
+                {
+                    try
+                    {
+                        var bmp = new BitmapImage();
+                        bmp.BeginInit();
+                        bmp.UriSource = new Uri(target.PreviewPath!);
+                        bmp.DecodePixelWidth = 360;
+                        bmp.CacheOption = BitmapCacheOption.OnLoad;
+                        bmp.EndInit();
+                        bmp.Freeze();
+
+                        Application.Current.Dispatcher.Invoke(() =>
+                        {
+                            target.Preview = bmp;
+                            target.OnPropertyChanged(nameof(SkyOption.Preview));
+                            target.OnPropertyChanged(nameof(SkyOption.NoPreviewVisibility));
+                        });
+                    }
+                    catch (Exception ex)
+                    {
+                        App.Logger.WriteException("WorldViewModel::LoadPreview", ex);
+                    }
+                });
+            }
+        }
+
+        private void Select(string? name)
+        {
+            S.WorldSky = name;
+
+            foreach (var option in AllSkies)
+            {
+                option.IsSelected = name is null ? option.IsDefault : option.Name == name;
+                option.OnPropertyChanged(nameof(SkyOption.IsSelected));
+            }
+        }
+
+        private async void Import()
+        {
+            using var dialog = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = "Pick a folder that has a 'skyboxes' and/or 'darktextures' folder inside (like Roblox_Util)",
+                UseDescriptionForTitle = true
+            };
+
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                return;
+
+            string source = dialog.SelectedPath;
+
+            SetBusy(true, "Importing packs...");
+
+            (int skies, bool textures) result = (0, false);
+
+            try
+            {
+                result = await Task.Run(() => WorldPacks.ImportFrom(source));
+            }
+            catch (Exception ex)
+            {
+                App.Logger.WriteException("WorldViewModel::Import", ex);
+                Frontend.ShowMessageBox($"Import failed:\n\n{ex.Message}", MessageBoxImage.Error);
+            }
+
+            SetBusy(false);
+
+            if (result.skies == 0 && !result.textures)
+                Frontend.ShowMessageBox("No skies or texture packs found in that folder.", MessageBoxImage.Information);
+
+            LoadSkies();
+        }
+
+        private void OpenFolder()
+        {
+            Directory.CreateDirectory(WorldPacks.SkyboxesFolder);
+            Process.Start("explorer.exe", WorldPacks.Root);
+        }
+
+        private void SetBusy(bool busy, string text = "")
+        {
+            Busy = busy;
+            BusyText = text;
+            OnPropertyChanged(nameof(Busy));
+            OnPropertyChanged(nameof(BusyText));
+            OnPropertyChanged(nameof(BusyVisibility));
+        }
+    }
+}

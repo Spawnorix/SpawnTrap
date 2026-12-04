@@ -1,0 +1,140 @@
+<ui:UiPage x:Class="Spawntrap.UI.Elements.Settings.Pages.GamesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:controls="clr-namespace:Spawntrap.UI.Elements.Controls"
+      xmlns:settings="clr-namespace:Spawntrap.UI.Elements.Settings"
+      xmlns:dmodels="clr-namespace:Spawntrap.UI.ViewModels.Settings"
+      mc:Ignorable="d"
+      d:DataContext="{d:DesignInstance dmodels:GamesViewModel}"
+      d:DesignHeight="600" d:DesignWidth="800"
+      Title="GamesPage"
+      Scrollable="True">
+
+    <ui:UiPage.Resources>
+        <DataTemplate x:Key="GameIcon">
+            <Grid Width="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+                  Height="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}">
+                <Border CornerRadius="10" Background="{DynamicResource SpawnPanelHoverBrush}">
+                    <ui:SymbolIcon Symbol="Games24" FontSize="24" Foreground="{DynamicResource SpawnMutedBrush}" Visibility="{Binding NoIconVisibility, Mode=OneWay}" />
+                </Border>
+                <Border CornerRadius="10">
+                    <Border.Background>
+                        <ImageBrush ImageSource="{Binding IconUrl, Mode=OneWay, TargetNullValue={x:Null}}" Stretch="UniformToFill" />
+                    </Border.Background>
+                </Border>
+            </Grid>
+        </DataTemplate>
+    </ui:UiPage.Resources>
+
+    <Grid Margin="0,0,24,20">
+        <StackPanel Visibility="{Binding ListVisibility, Mode=OneWay}">
+            <TextBlock Text="Give a game its own look and graphics. Used when you launch it." Style="{StaticResource SpawnMuted}" />
+
+            <Border Style="{StaticResource SpawnCard}" Margin="0,14,0,0" Padding="14,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Normal settings" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="World + Performance, as a file." FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource SpawnMutedBrush}" />
+                    </StackPanel>
+                    <ui:Button Grid.Column="1" Margin="0,0,8,0" Icon="ArrowExportRtl24" Content="Export" Command="{Binding ExportNormalCommand, Mode=OneTime}" />
+                    <ui:Button Grid.Column="2" Icon="ArrowImport24" Content="Import" Command="{Binding ImportNormalCommand, Mode=OneTime}" />
+                </Grid>
+            </Border>
+
+            <TextBlock Text="YOUR GAMES" Style="{StaticResource SpawnSectionTitle}" />
+            <Border Style="{StaticResource SpawnCard}" Visibility="{Binding MyGamesEmptyVisibility, Mode=OneWay}">
+                <TextBlock Style="{StaticResource SpawnMuted}" Text="No games yet. Add one from Recent games below." />
+            </Border>
+            <ItemsControl ItemsSource="{Binding MyGames, Mode=OneTime}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource SpawnCard}" Margin="0,0,0,10" Padding="14,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GameIcon}" Tag="64" Focusable="False" />
+                                <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="{Binding Summary, Mode=OneWay}" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SpawnAccentBrush}" />
+                                </StackPanel>
+                                <ui:Button Grid.Column="2" Margin="0,0,8,0" Icon="Edit24" Content="Edit preset" Appearance="Primary" Command="{Binding EditCommand, Mode=OneTime}" />
+                                <ui:Button Grid.Column="3" Icon="Delete24" ToolTip="Remove" Command="{Binding RemoveCommand, Mode=OneTime}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="RECENT GAMES" Style="{StaticResource SpawnSectionTitle}" />
+            <Border Style="{StaticResource SpawnCard}" Visibility="{Binding RecentEmptyVisibility, Mode=OneWay}">
+                <TextBlock Style="{StaticResource SpawnMuted}" Text="Play a game through Spawntrap and it shows up here." />
+            </Border>
+            <ItemsControl ItemsSource="{Binding Recent, Mode=OneTime}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource SpawnCard}" Margin="0,0,0,8" Padding="12,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GameIcon}" Tag="44" Focusable="False" />
+                                <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="{Binding Detail, Mode=OneTime}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource SpawnMutedBrush}" />
+                                </StackPanel>
+                                <ui:Button Grid.Column="2" Icon="Add24" Content="Add to Games" Command="{Binding AddCommand, Mode=OneTime}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <Grid Visibility="{Binding EditorVisibility, Mode=OneWay}">
+        <StackPanel DataContext="{Binding Editor, Mode=OneWay}">
+            <Border Style="{StaticResource SpawnCard}" Padding="14,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GameIcon}" Tag="64" Focusable="False" />
+                    <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name, Mode=OneWay}" FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="Only this game. Saved when you hit Done." FontSize="12" Margin="0,3,0,0" Foreground="{DynamicResource SpawnMutedBrush}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <ui:Button Margin="0,0,8,0" Icon="ArrowSync24" Content="Copy normal" Command="{Binding CopyNormalCommand, Mode=OneTime}" />
+                            <ui:Button Margin="0,0,8,0" Icon="ArrowExportRtl24" Content="Export" Command="{Binding ExportCommand, Mode=OneTime}" />
+                            <ui:Button Icon="ArrowImport24" Content="Import" Command="{Binding ImportCommand, Mode=OneTime}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <ui:Button Grid.Column="2" VerticalAlignment="Top" Icon="Checkmark24" Content="Done" Appearance="Primary"
+                               Command="{Binding DataContext.DoneCommand, RelativeSource={RelativeSource AncestorType=ui:UiPage}}" />
+                </Grid>
+            </Border>
+
+            <TextBlock Text="PERFORMANCE" Style="{StaticResource SpawnSectionTitle}" />
+            <controls:OptionControl Header="Graphics preset" Description="Same presets as the Performance tab.">
+                <ComboBox Width="200" Padding="10,5,10,5" ItemsSource="{Binding Presets, Mode=OneTime}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedPreset, Mode=TwoWay}" />
+            </controls:OptionControl>
+
+            <settings:WorldOptions DataContext="{Binding World, Mode=OneWay}" />
+        </StackPanel>
+        </Grid>
+    </Grid>
+</ui:UiPage>
