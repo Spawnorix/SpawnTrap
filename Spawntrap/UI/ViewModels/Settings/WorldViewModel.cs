@@ -19,6 +19,24 @@ namespace Spawntrap.UI.ViewModels.Settings
         public Visibility NoPreviewVisibility => Preview is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    public class LookPreset : NotifyPropertyChangedViewModel
+    {
+        public LookPreset(string name, string description, Wpf.Ui.Common.SymbolRegular icon, Action<Models.Persistable.Settings> apply)
+        {
+            Name = name;
+            Description = description;
+            Icon = icon;
+            Apply = apply;
+        }
+
+        public string Name { get; }
+        public string Description { get; }
+        public Wpf.Ui.Common.SymbolRegular Icon { get; }
+        public Action<Models.Persistable.Settings> Apply { get; }
+        public ICommand ApplyCommand { get; set; } = null!;
+        public bool IsSelected { get; set; }
+    }
+
     public class WorldViewModel : NotifyPropertyChangedViewModel
     {
         private readonly Models.Persistable.Settings? _target;
@@ -391,6 +409,40 @@ namespace Spawntrap.UI.ViewModels.Settings
             }
         }
 
+        public List<Integrations.Skies.RainPatch.Option> RainLevels { get; } = Integrations.Skies.RainPatch.Levels.ToList();
+
+        public Integrations.Skies.RainPatch.Option SelectedRain
+        {
+            get => RainLevels.FirstOrDefault(x => x.Value == S.WorldRain3D) ?? RainLevels[0];
+            set
+            {
+                S.WorldRain3D = value?.Value ?? 0;
+                if (S.WorldRain3D > 0 && S.WorldSnow3D > 0)
+                {
+                    S.WorldSnow3D = 0;
+                    OnPropertyChanged(nameof(SelectedSnow));
+                }
+                PrepareSky();
+            }
+        }
+
+        public List<Integrations.Skies.SnowPatch.Option> SnowLevels { get; } = Integrations.Skies.SnowPatch.Levels.ToList();
+
+        public Integrations.Skies.SnowPatch.Option SelectedSnow
+        {
+            get => SnowLevels.FirstOrDefault(x => x.Value == S.WorldSnow3D) ?? SnowLevels[0];
+            set
+            {
+                S.WorldSnow3D = value?.Value ?? 0;
+                if (S.WorldSnow3D > 0 && S.WorldRain3D > 0)
+                {
+                    S.WorldRain3D = 0;
+                    OnPropertyChanged(nameof(SelectedRain));
+                }
+                PrepareSky();
+            }
+        }
+
         public List<Integrations.Skies.AoPatch.Option> AoLevels { get; } = Integrations.Skies.AoPatch.Levels.ToList();
 
         public Integrations.Skies.AoPatch.Option SelectedAO
@@ -427,6 +479,36 @@ namespace Spawntrap.UI.ViewModels.Settings
             set => S.WorldRealParticles = value;
         }
 
+        public bool SmoothSky
+        {
+            get => S.WorldSmoothSky;
+            set
+            {
+                S.WorldSmoothSky = value;
+                PrepareSky();
+            }
+        }
+
+        public bool Drunk
+        {
+            get => S.WorldDrunk;
+            set
+            {
+                S.WorldDrunk = value;
+                PrepareSky();
+            }
+        }
+
+        public bool Lightning
+        {
+            get => S.WorldLightning;
+            set
+            {
+                S.WorldLightning = value;
+                PrepareSky();
+            }
+        }
+
         public bool ReplaceGameSkies
         {
             get => S.WorldReplaceGameSkies;
@@ -460,11 +542,133 @@ namespace Spawntrap.UI.ViewModels.Settings
 
         public ICommand PickGifCommand => new RelayCommand(PickGif);
 
-        public ICommand RealisticPresetCommand => new RelayCommand(ApplyRealisticPreset);
+        public List<LookPreset> LookPresets { get; private set; } = new();
 
-        private void ApplyRealisticPreset()
+        private void BuildLookPresets()
         {
-            var s = S;
+            LookPresets = new List<LookPreset>
+            {
+                new("Normal", "Roblox as it is. Every effect off.", Wpf.Ui.Common.SymbolRegular.ArrowReset24, ApplyNormalPreset),
+                new("Realistic", "Best all-round look. Natural color, shine, soft shadows.", Wpf.Ui.Common.SymbolRegular.Sparkle24, ApplyRealisticPreset),
+                new("Cinematic", "Movie look. Rich contrast, glow, sun rays, film grain.", Wpf.Ui.Common.SymbolRegular.Video24, ApplyCinematicPreset),
+                new("Vivid", "Bright, punchy colors and crisp edges.", Wpf.Ui.Common.SymbolRegular.Color24, ApplyVividPreset),
+                new("Clean", "Clear view for playing. No glow, haze or grain.", Wpf.Ui.Common.SymbolRegular.Eye24, ApplyCleanPreset),
+                new("Stormy", "Realistic, with rain, a storm sky and lightning.", Wpf.Ui.Common.SymbolRegular.WeatherThunderstorm24, ApplyStormyPreset),
+                new("Winter", "Realistic, with falling snow and a cold tint.", Wpf.Ui.Common.SymbolRegular.WeatherSnowflake24, ApplyWinterPreset),
+            };
+
+            foreach (var preset in LookPresets)
+            {
+                var p = preset;
+                p.ApplyCommand = new RelayCommand(() =>
+                {
+                    p.Apply(S);
+                    foreach (var other in LookPresets)
+                    {
+                        other.IsSelected = other == p;
+                        other.OnPropertyChanged(nameof(LookPreset.IsSelected));
+                    }
+                    RefreshAll();
+                });
+            }
+        }
+
+        private void RefreshAll()
+        {
+            foreach (string name in new[] { nameof(WaterDetail), nameof(RealParticles), nameof(SelectedGrass), nameof(SelectedAO), nameof(SelectedTerrain), nameof(RealSunMoon), nameof(SelectedShadows), nameof(SelectedWater), nameof(SelectedTone), nameof(SelectedSharpen), nameof(SelectedChroma), nameof(SelectedGrain),
+                nameof(SelectedColor), nameof(SelectedGloss), nameof(SelectedReflections), nameof(SelectedSkyReflection), nameof(SelectedFog), nameof(SelectedBloom), nameof(SelectedBlur), nameof(SelectedColorCorrection), nameof(SelectedRays), nameof(SelectedGlow), nameof(SelectedEffect), nameof(GifVisibility), nameof(ReplaceGameSkies), nameof(SmoothSky), nameof(SelectedRain), nameof(SelectedSnow), nameof(SelectedWet), nameof(Lightning), nameof(Drunk) })
+                OnPropertyChanged(name);
+
+            PrepareSky();
+        }
+
+        private static void ApplyNormalPreset(Models.Persistable.Settings s)
+        {
+            s.WorldTone = null;
+            s.WorldSharpen = 0;
+            s.WorldChroma = 0;
+            s.WorldGrain = 0;
+            s.WorldColor = null;
+            s.WorldGloss = 0;
+            s.WorldReflections = 0;
+            s.WorldSkyReflectionMode = (int)Integrations.Skies.SkyReflections.Mode.Full;
+            s.WorldFog = 0;
+            s.WorldBloom = 0;
+            s.WorldBlur = 0;
+            s.WorldSunRays = 0;
+            s.WorldGlow = 0;
+            s.WorldSkyEffect = null;
+            s.WorldSmoothSky = false;
+            s.WorldRain3D = 0;
+            s.WorldSnow3D = 0;
+            s.WorldDrunk = false;
+            s.WorldWet = 0;
+            s.WorldLightning = false;
+            s.WorldShadows = 0;
+            s.WorldWater = 0;
+            s.WorldAO = 0;
+            s.WorldTerrain = 0;
+            s.WorldGrass = 0;
+            s.WorldSunMoon = false;
+            s.WorldWaterDetail = false;
+            s.WorldRealParticles = false;
+        }
+
+        private static void ApplyCinematicPreset(Models.Persistable.Settings s)
+        {
+            ApplyRealisticPreset(s);
+            s.WorldColor = "cinematic";
+            s.WorldSharpen = 0;
+            s.WorldGrain = 2;
+            s.WorldBloom = 3;
+            s.WorldSunRays = 3;
+            s.WorldShadows = 2;
+            s.WorldAO = 2;
+            s.WorldFog = 0;
+        }
+
+        private static void ApplyVividPreset(Models.Persistable.Settings s)
+        {
+            ApplyRealisticPreset(s);
+            s.WorldTone = "agxpunchy";
+            s.WorldColor = "vivid";
+            s.WorldSharpen = 2;
+            s.WorldChroma = 0;
+            s.WorldGrain = 0;
+            s.WorldGloss = 2;
+            s.WorldReflections = 2;
+        }
+
+        private static void ApplyCleanPreset(Models.Persistable.Settings s)
+        {
+            ApplyNormalPreset(s);
+            s.WorldSharpen = 2;
+            s.WorldBloom = 1;
+            s.WorldBlur = 1;
+            s.WorldSunRays = 1;
+            s.WorldFog = 2;
+        }
+
+        private static void ApplyStormyPreset(Models.Persistable.Settings s)
+        {
+            ApplyRealisticPreset(s);
+            s.WorldSkyEffect = "storm";
+            s.WorldRain3D = 2;
+            s.WorldWet = 2;
+            s.WorldLightning = true;
+            s.WorldColor = "cool";
+        }
+
+        private static void ApplyWinterPreset(Models.Persistable.Settings s)
+        {
+            ApplyRealisticPreset(s);
+            s.WorldSkyEffect = "snow";
+            s.WorldSnow3D = 2;
+            s.WorldColor = "cool";
+        }
+
+        private static void ApplyRealisticPreset(Models.Persistable.Settings s)
+        {
             s.WorldTone = "filmic";
             s.WorldSharpen = 1;
             s.WorldChroma = 1;
@@ -479,6 +683,11 @@ namespace Spawntrap.UI.ViewModels.Settings
             s.WorldSunRays = 0;
             s.WorldGlow = 1;
             s.WorldSkyEffect = null;
+            s.WorldSmoothSky = true;
+            s.WorldRain3D = 0;
+            s.WorldSnow3D = 0;
+            s.WorldDrunk = false;
+            s.WorldLightning = false;
             s.WorldReplaceGameSkies = false;
             s.WorldShadows = 1;
             s.WorldWater = 1;
@@ -488,12 +697,7 @@ namespace Spawntrap.UI.ViewModels.Settings
             s.WorldSunMoon = WorldPacks.HasSunMoon;
             s.WorldWaterDetail = WorldPacks.HasWaterDetail;
             s.WorldRealParticles = WorldPacks.HasRealParticles;
-
-            foreach (string name in new[] { nameof(WaterDetail), nameof(RealParticles), nameof(SelectedGrass), nameof(SelectedAO), nameof(SelectedTerrain), nameof(RealSunMoon), nameof(SelectedShadows), nameof(SelectedWater), nameof(SelectedTone), nameof(SelectedSharpen), nameof(SelectedChroma), nameof(SelectedGrain),
-                nameof(SelectedColor), nameof(SelectedGloss), nameof(SelectedReflections), nameof(SelectedSkyReflection), nameof(SelectedFog), nameof(SelectedBloom), nameof(SelectedBlur), nameof(SelectedColorCorrection), nameof(SelectedRays), nameof(SelectedGlow), nameof(SelectedEffect), nameof(GifVisibility), nameof(ReplaceGameSkies) })
-                OnPropertyChanged(name);
-
-            PrepareSky();
+            s.WorldWet = 0;
         }
 
         public ICommand ImportCommand => new RelayCommand(Import);
@@ -520,11 +724,11 @@ namespace Spawntrap.UI.ViewModels.Settings
             if (_target is not null)
                 return;
 
-            if ((String.IsNullOrEmpty(S.WorldSkyEffect) && S.WorldGloss == 0 && S.WorldReflections == 0 && S.WorldColor is null && !Integrations.Skies.PostProcess.Current.Any && S.WorldSkyReflectionMode == 0 && S.WorldFog == 0 && S.WorldShadows == 0 && S.WorldWater == 0 && S.WorldTerrain == 0 && S.WorldWet == 0 && S.WorldAO == 0 && S.WorldGrass == 0) || Busy)
+            if ((String.IsNullOrEmpty(S.WorldSky) && String.IsNullOrEmpty(S.WorldSkyEffect) && S.WorldGloss == 0 && S.WorldReflections == 0 && S.WorldColor is null && !Integrations.Skies.PostProcess.Current.Any && S.WorldSkyReflectionMode == 0 && S.WorldFog == 0 && S.WorldShadows == 0 && S.WorldWater == 0 && S.WorldTerrain == 0 && S.WorldWet == 0 && S.WorldRain3D == 0 && S.WorldSnow3D == 0 && !S.WorldDrunk && S.WorldAO == 0 && S.WorldGrass == 0) || Busy)
                 return;
 
             string? versionDirectory = Integrations.Skies.AnimatedSky.CurrentVersionDirectory;
-            SetBusy(true, String.IsNullOrEmpty(S.WorldSkyEffect) ? "Adding gloss..." : "Building sky... (first time can take a minute)");
+            SetBusy(true, String.IsNullOrEmpty(S.WorldSkyEffect) && String.IsNullOrEmpty(S.WorldSky) ? "Adding gloss..." : "Building sky... (first time can take a minute)");
 
             await Task.Run(() => Integrations.Skies.AnimatedSky.Sync(versionDirectory, text =>
                 Application.Current.Dispatcher.BeginInvoke(() => SetBusy(true, text + "..."))));
@@ -543,6 +747,7 @@ namespace Spawntrap.UI.ViewModels.Settings
         {
             _target = target;
             LoadSkies();
+            BuildLookPresets();
         }
 
         private void LoadSkies()
@@ -620,13 +825,24 @@ namespace Spawntrap.UI.ViewModels.Settings
                 option.IsSelected = name is null ? option.IsDefault : option.Name == name;
                 option.OnPropertyChanged(nameof(SkyOption.IsSelected));
             }
+
+            PrepareSky();
         }
 
         public ICommand GetPacksCommand => new RelayCommand(GetPacks);
 
+        public static bool PacksInstalled => WorldPacks.HasDarkTextures || WorldPacks.HasRealTextures || WorldPacks.HasSunMoon || WorldPacks.HasWaterDetail || WorldPacks.HasRealParticles;
+
+        public Visibility GetPacksVisibility => PacksInstalled ? Visibility.Collapsed : Visibility.Visible;
+
+        public Visibility UpdatePacksVisibility => PacksInstalled ? Visibility.Visible : Visibility.Collapsed;
+
         private async void GetPacks()
         {
-            var answer = Frontend.ShowMessageBox("Download Spawntrap's skies and textures? It's about 570 MB.", MessageBoxImage.Question, MessageBoxButton.YesNo);
+            string question = PacksInstalled
+                ? "You already have the packs. Download them again to get the newest version? It's about 660 MB."
+                : "Download Spawntrap's skies and textures? It's about 660 MB.";
+            var answer = Frontend.ShowMessageBox(question, MessageBoxImage.Question, MessageBoxButton.YesNo);
             if (answer != MessageBoxResult.Yes)
                 return;
 
@@ -647,6 +863,8 @@ namespace Spawntrap.UI.ViewModels.Settings
 
             SetBusy(false);
             LoadSkies();
+            OnPropertyChanged(nameof(GetPacksVisibility));
+            OnPropertyChanged(nameof(UpdatePacksVisibility));
 
             if (ok)
                 Frontend.ShowMessageBox("Packs ready. Reopen settings to see the new textures.", MessageBoxImage.Information);

@@ -17,6 +17,21 @@ namespace Spawntrap.Integrations.Skies
         private static string BuiltKey => Path.Combine(Folder, "built.key");
         private static string Outputs => Path.Combine(Folder, "outputs.txt");
 
+        private static readonly Lazy<string> SourceHash = new(() =>
+        {
+            var asm = System.Reflection.Assembly.GetExecutingAssembly();
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+            foreach (string name in asm.GetManifestResourceNames().Where(x => x.Contains(".Skies.") && x.EndsWith(".hlsl")).OrderBy(x => x, StringComparer.Ordinal))
+            {
+                using var stream = asm.GetManifestResourceStream(name)!;
+                using var buffer = new MemoryStream();
+                stream.CopyTo(buffer);
+                hash.AppendData(Encoding.UTF8.GetBytes(name));
+                hash.AppendData(buffer.ToArray());
+            }
+            return Convert.ToHexString(hash.GetHashAndReset());
+        });
+
         private static bool IsOurs(byte[] data)
         {
             if (ShaderPack.IsRebuilt(data))
@@ -141,10 +156,24 @@ namespace Spawntrap.Integrations.Skies
             }
         }
 
+        private static SkyEffect MakeSky(string? key, string? gif)
+        {
+            var effect = String.IsNullOrEmpty(key) ? SkyEffect.Plain() : SkyEffect.Get(key, gif);
+            effect.Keep = true;
+            effect.Smooth = App.Settings.Prop.WorldSmoothSky;
+            if (!App.Settings.Prop.WorldLightning && effect.Defaults.ContainsKey("LIGHTNING"))
+                effect.Defaults["LIGHTNING"] = 0f;
+            return effect;
+        }
+
         private static void SyncLocked(string? versionDirectory, Action<string>? progress)
         {
             string? effectKey = App.Settings.Prop.WorldSkyEffect;
+            var snow = SnowPatch.Current;
+            var rain = snow is null ? RainPatch.Current : null;
             var wet = WetPatch.Current;
+            if (rain is not null && (wet is null || wet.Value < rain.Value))
+                wet = WetPatch.Levels.FirstOrDefault(x => x.Value == rain.Value) ?? wet;
             var (gloss, reflections) = WetPatch.Combine(GlossPatch.Get(App.Settings.Prop.WorldGloss), GlossPatch.GetReflection(App.Settings.Prop.WorldReflections), wet);
             var terrain = TerrainPatch.Current;
             var ao = AoPatch.Current;
@@ -156,8 +185,10 @@ namespace Spawntrap.Integrations.Skies
             var fog = FogPatch.Current;
             var shadows = ShadowPatch.Current;
             var water = WaterPatch.Current;
+            bool drunk = DrunkPatch.Enabled;
+            bool keep = !String.IsNullOrEmpty(App.Settings.Prop.WorldSky) || !String.IsNullOrEmpty(effectKey);
 
-            if (String.IsNullOrEmpty(effectKey) && gloss is null && reflections is null && color is null && !post.Any && !hideSky && fog is null && shadows is null && water is null && terrain is null && ao is null && grass is null)
+            if (!keep && gloss is null && reflections is null && color is null && !post.Any && !hideSky && fog is null && shadows is null && water is null && terrain is null && ao is null && grass is null && rain is null && snow is null && !drunk)
             {
                 RemoveModPack();
                 return;
@@ -182,7 +213,7 @@ namespace Spawntrap.Integrations.Skies
                 return;
             }
 
-            string key = "v" + BuildVersion + "|" + Convert.ToHexString(MD5.HashData(original)) + "|" + effectKey + "|"
+            string key = "v" + BuildVersion + "|src" + SourceHash.Value + "|" + Convert.ToHexString(MD5.HashData(original)) + "|" + effectKey + "|"
                 + (gif is null ? "" : Convert.ToHexString(MD5.HashData(File.ReadAllBytes(gif))))
                 + "|gloss" + (gloss?.Scale ?? 1f).ToString("R", CultureInfo.InvariantCulture)
                 + "|refl" + (reflections?.Scale ?? 0.04f).ToString("R", CultureInfo.InvariantCulture)
@@ -194,6 +225,11 @@ namespace Spawntrap.Integrations.Skies
                 + "|terrain" + (terrain is null ? "" : Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(TerrainPatch.Source(terrain)))))
                 + "|grass" + (grass is null ? "" : Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(GrassPatch.Source(grass)))))
                 + "|ao" + (ao is null ? "" : Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(AoPatch.Source(0, ao)))))
+                + "|rain" + (rain is null ? "" : Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(RainPatch.Key(rain, effectKey == "storm" && App.Settings.Prop.WorldLightning)))))
+                + "|snow" + (snow is null ? "" : Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(SnowPatch.Key(snow)))))
+                + "|drunk" + (drunk ? Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(DrunkPatch.Source()))) : "")
+                + "|keep" + keep
+                + "|smooth" + App.Settings.Prop.WorldSmoothSky + "|lightning" + App.Settings.Prop.WorldLightning
                 + "|post" + (post.Any ? Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(PostProcess.Describe(post) + PostProcess.Source("ImageProcessFS", new HashSet<int>(), post)))) : "");
 
             byte[] built;
@@ -218,8 +254,8 @@ namespace Spawntrap.Integrations.Skies
                     return result;
                 }
 
-                if (!String.IsNullOrEmpty(effectKey))
-                    built = Step("Animated sky", "Building sky...", p => (ShaderPack.Rebuild(p, SkyEffect.Get(effectKey, gif), progress), 1), _ => $"Sky '{effectKey}' built");
+                if (keep)
+                    built = Step("Animated sky", "Building sky...", p => (ShaderPack.Rebuild(p, MakeSky(effectKey, gif), progress), 1), _ => $"Sky '{effectKey ?? "plain"}' built");
 
                 if (post.Any)
                     built = Step("Look", "Adding look...", p => (PostProcess.Apply(p, post, out int n), n), n => $"Look ({PostProcess.Describe(post)}): replaced {n} shaders");
@@ -250,6 +286,15 @@ namespace Spawntrap.Integrations.Skies
 
                 if (fog is not null)
                     built = Step("Fog", "Thinning fog...", p => (FogPatch.Apply(p, fog.Amount, out int n), n), n => $"Fog '{fog.Label}': patched {n} shaders");
+
+                if (rain is not null)
+                    built = Step("3D rain", "Adding rain...", p => (RainPatch.Apply(p, rain, out int n, effectKey == "storm" && App.Settings.Prop.WorldLightning), n), n => $"3D rain '{rain.Label}' grafted onto {n} shaders");
+
+                if (snow is not null)
+                    built = Step("3D snow", "Adding snow...", p => (SnowPatch.Apply(p, snow, out int n), n), n => $"3D snow '{snow.Label}' grafted onto {n} shaders");
+
+                if (drunk)
+                    built = Step("Drunk", "Getting drunk...", p => (DrunkPatch.Apply(p, out int n), n), n => $"Drunk grafted onto {n} shaders");
 
                 if (ReferenceEquals(built, original))
                     built = (byte[])original.Clone();

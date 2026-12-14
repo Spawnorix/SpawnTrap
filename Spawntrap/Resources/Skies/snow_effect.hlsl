@@ -8,6 +8,9 @@
     sky = lerp(sky, float3(0.50, 0.55, 0.62), saturate(-n.y * 3.0) * 0.8);
 
 #if !ENV
+#if SMOOTH
+    float snow = 1.0 - exp(-SmoothSnow(n, clock, SPEED, 0.45, DENSITY) * AMOUNT * 1.6);
+#else
     float2 screen = i.position.xy * G[50].xy;
     float aspect = G[50].y / G[50].x;
     float2 u = float2(screen.x * aspect, screen.y);
@@ -20,6 +23,7 @@
     snow += SnowSheet(u, pixel, clock, 3.0, 26.0, 18.0, SPEED * 2.4, 0.0019) * 0.55;
     snow *= smoothstep(0.0, 0.05, screen.y) * (1.0 - smoothstep(0.92, 1.0, screen.y));
     snow = 1.0 - exp(-snow * AMOUNT);
+#endif
 
     sky = lerp(sky, float3(0.93, 0.95, 0.98), saturate(snow * (0.90 - (0.18 * haze))));
 #endif

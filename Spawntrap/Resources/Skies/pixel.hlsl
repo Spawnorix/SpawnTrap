@@ -1,5 +1,6 @@
 cbuffer CB0 : register(b0) { float4 G[61]; };
 cbuffer CB1 : register(b1) { float4 P[22]; };
+cbuffer CB5 : register(b5) { float4 W[5]; };
 Texture2D DiffuseMapTexture : register(t0);
 SamplerState DiffuseMapSampler : register(s0);
 
@@ -23,6 +24,9 @@ float3 Effect(float3 rgb, SkyIn i, float3 n)
 float4 main(SkyIn i) : SV_Target
 {
     float4 texel = DiffuseMapTexture.Sample(DiffuseMapSampler, i.uv);
+#if KEEP
+    i.colour.xyz = max(i.colour.x, max(i.colour.y, i.colour.z)).xxx;
+#endif
 #if RGBE
     float exponent = texel.w;
     float3 decoded = (texel.xyz + 0.00196078442968428134918212890625) * exp2((floor(exponent * 255.0) * 0.125) - 16.0);
@@ -40,7 +44,11 @@ float4 main(SkyIn i) : SV_Target
     float fs = saturate(f);
     float3 horizon = ((P[16] * up.x) + (P[17] * down.x) + (P[18] * up.y) + (P[19] * down.y) + (P[20] * up.z) + (P[21] * down.z)).xyz * G[19].xyz
         + (G[15].xyz * (saturate(pow(float3(1.0, 1.0, 1.0) * (0.5 + (dot(n, -G[16].xyz) * 0.5)), P[15].xyz) * (1.0 - f)) * P[15].w));
+#if KEEP
+    float3 rgb = c.xyz;
+#else
     float3 rgb = lerp(horizon, c.xyz, fs);
+#endif
 #if LINEAR
   #if HAS_EFFECT
     float3 shown = Effect(sqrt(saturate(rgb)), i, n);

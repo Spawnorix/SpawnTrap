@@ -63,14 +63,17 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GameIcon}" Tag="64" Focusable="False" />
                                 <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Name, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                     <TextBlock Text="{Binding Summary, Mode=OneWay}" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SpawnAccentBrush}" />
                                 </StackPanel>
-                                <ui:Button Grid.Column="2" Margin="0,0,8,0" Icon="Edit24" Content="Edit preset" Appearance="Primary" Command="{Binding EditCommand, Mode=OneTime}" />
-                                <ui:Button Grid.Column="3" Icon="Delete24" ToolTip="Remove" Command="{Binding RemoveCommand, Mode=OneTime}" />
+                                <ui:ToggleSwitch Grid.Column="2" Margin="0,0,12,0" VerticalAlignment="Center" IsChecked="{Binding Active, Mode=TwoWay}"
+                                                 ToolTip="Off: this game uses your normal settings" />
+                                <ui:Button Grid.Column="3" Margin="0,0,8,0" Icon="Edit24" Content="Edit preset" Appearance="Primary" Command="{Binding EditCommand, Mode=OneTime}" />
+                                <ui:Button Grid.Column="4" Icon="Delete24" ToolTip="Remove" Command="{Binding RemoveCommand, Mode=OneTime}" />
                             </Grid>
                         </Border>
                     </DataTemplate>

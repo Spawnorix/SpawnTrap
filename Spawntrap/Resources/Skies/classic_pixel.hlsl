@@ -1,4 +1,5 @@
 cbuffer CB0 : register(b0) { float4 G[61]; };
+cbuffer CB5 : register(b5) { float4 W[5]; };
 Texture2D DiffuseMapTexture : register(t0);
 SamplerState DiffuseMapSampler : register(s0);
 

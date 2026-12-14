@@ -8,8 +8,12 @@
     sky *= DARK;
 
 #if !ENV
+#if SMOOTH
+    float rain = SmoothRain(n, clock, SPEED * 2.0, SLANT, RAIN);
+#else
     float2 screen = i.position.xy * G[50].xy;
     float rain = Downpour(screen, G[50].y / G[50].x, clock);
+#endif
 
     sky += rain * float3(0.50, 0.55, 0.62) * (0.66 - (0.30 * haze));
     sky = lerp(sky, float3(0.40, 0.43, 0.47), haze * 0.08 * MIST);

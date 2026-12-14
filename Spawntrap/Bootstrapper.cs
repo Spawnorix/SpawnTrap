@@ -265,6 +265,12 @@ namespace Spawntrap
                     {
                         _gameProfile = await GameProfiles.ResolveAsync(App.LaunchSettings.RobloxLaunchArgs);
 
+                        if (_gameProfile is { Paused: true })
+                        {
+                            App.Logger.WriteLine(LOG_IDENT, $"Games preset for {_gameProfile.Name} ({_gameProfile.UniverseId}) is paused, using normal settings");
+                            _gameProfile = null;
+                        }
+
                         if (_gameProfile is not null)
                             App.Logger.WriteLine(LOG_IDENT, $"Using the Games preset for {_gameProfile.Name} ({_gameProfile.UniverseId})");
                     }

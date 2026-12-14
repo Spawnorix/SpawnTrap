@@ -464,13 +464,14 @@ namespace Spawntrap.Integrations.Skies
 
             var perms = Permutations(new[] { 0, 1, 2, 3 }).ToList();
 
-            (float avg, float worst, int u, int[] perm)? Cap(int[] ring, int edge)
+            bool Twin(int a, int b) => Enumerable.Range(0, 4).Average(k => Diff(items[a].t.Edges[k], items[b].t.Edges[k], false)) < 2;
+
+            (float avg, float worst, int u, int[] perm)? Cap(int[] ring, int edge, int skip = -1)
             {
-                (float avg, float worst, int u, int[] perm)? best = null;
-                float runnerUp = float.MaxValue;
+                var all = new List<(float avg, float worst, int u, int[] perm)>();
                 for (int u = 0; u < items.Count; u++)
                 {
-                    if (ring.Contains(u) || items[u].t.Side != items[ring[0]].t.Side)
+                    if (u == skip || ring.Contains(u) || items[u].t.Side != items[ring[0]].t.Side)
                         continue;
                     var c = new float[4, 4];
                     for (int k = 0; k < 4; k++)
@@ -488,18 +489,13 @@ namespace Spawntrap.Integrations.Skies
                         if (mine is null || total / 4 < mine.Value.avg)
                             mine = (total / 4, worst, u, perm);
                     }
-                    if (best is null || mine!.Value.avg < best.Value.avg)
-                    {
-                        if (best is not null)
-                            runnerUp = best.Value.avg;
-                        best = mine;
-                    }
-                    else
-                    {
-                        runnerUp = Math.Min(runnerUp, mine.Value.avg);
-                    }
+                    all.Add(mine!.Value);
                 }
-                if (best is null || runnerUp - best.Value.avg < 3)
+                if (all.Count == 0)
+                    return null;
+                var best = all.MinBy(x => x.avg);
+                float runnerUp = all.Where(x => x.u != best.u && !Twin(x.u, best.u)).Select(x => x.avg).DefaultIfEmpty(float.MaxValue).Min();
+                if (runnerUp - best.avg < 3)
                     return null;
                 return best;
             }
@@ -513,7 +509,7 @@ namespace Spawntrap.Integrations.Skies
                     continue;
 
                 var up = Cap(ring, Top);
-                var dn = Cap(ring, Bottom);
+                var dn = up is null ? null : Cap(ring, Bottom, up.Value.u);
                 if (up is null || dn is null || up.Value.u == dn.Value.u || used.Contains(up.Value.u) || used.Contains(dn.Value.u))
                     continue;
                 if (!CapFits(up.Value.avg, up.Value.worst) || !CapFits(dn.Value.avg, dn.Value.worst))

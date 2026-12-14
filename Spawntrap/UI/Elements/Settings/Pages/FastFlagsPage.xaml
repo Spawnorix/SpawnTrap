@@ -3,68 +3,89 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-      xmlns:models="clr-namespace:Spawntrap.UI.ViewModels"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-      xmlns:resources="clr-namespace:Spawntrap.Resources"
       xmlns:controls="clr-namespace:Spawntrap.UI.Elements.Controls"
+      xmlns:dmodels="clr-namespace:Spawntrap.UI.ViewModels.Settings"
       mc:Ignorable="d"
-      d:DesignHeight="1500" d:DesignWidth="800"
+      d:DataContext="{d:DesignInstance dmodels:FastFlagsViewModel}"
+      d:DesignHeight="800" d:DesignWidth="800"
       Title="FastFlagsPage"
       Scrollable="True"
       Loaded="Page_Loaded">
-    <StackPanel Margin="0,0,14,14">
-        <TextBlock Margin="0,0,0,16" Text="{x:Static resources:Strings.Menu_FastFlags_Description}" FontSize="14" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+    <StackPanel Margin="0,0,24,20">
+        <TextBlock Text="Set Roblox's Fast Flags yourself. Type a flag's name and value, then hit Save." Style="{StaticResource SpawnMuted}" />
+        <TextBlock Text="Only flags on Roblox's allowlist work. Roblox ignores all others, so Spawntrap won't add them." Margin="0,2,0,0" FontSize="12" Style="{StaticResource SpawnMuted}" />
 
-        <controls:OptionControl 
-            Header="{x:Static resources:Strings.Menu_FastFlags_ManagerEnabled_Title}"
-            Description="{x:Static resources:Strings.Menu_FastFlags_ManagerEnabled_Description}">
+        <controls:OptionControl Header="Use Fast Flags" Description="Off: none of your flags are sent to Roblox. They stay saved here.">
             <ui:ToggleSwitch IsChecked="{Binding UseFastFlagManager, Mode=TwoWay}" />
         </controls:OptionControl>
 
-        <TextBlock Text="{x:Static resources:Strings.Common_Presets}" FontSize="20" FontWeight="Medium" Margin="0,16,0,0" />
+        <StackPanel IsEnabled="{Binding UseFastFlagManager, Mode=OneWay}">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Style.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
 
-        <TextBlock Text="{x:Static resources:Strings.Menu_FastFlags_Presets_Categories_Rendering}" FontSize="16" FontWeight="Medium" Margin="0,16,0,0" />
-        <controls:MarkdownTextBlock MarkdownText="{Binding Source={x:Static resources:Strings.Menu_FastFlags_Presets_D3DExclusiveFullscreenInfo}, Converter={StaticResource StringFormatConverter}, ConverterParameter='https://devblogs.microsoft.com/directx/demystifying-full-screen-optimizations/'}"  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <TextBlock Text="ADD A FLAG" Style="{StaticResource SpawnSectionTitle}" />
+            <Border Style="{StaticResource SpawnCard}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="180" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Flag name" FontSize="12" Margin="2,0,0,4" Foreground="{DynamicResource SpawnMutedBrush}" />
+                            <ui:TextBox PlaceholderText="e.g. FIntDebugForceMSAASamples" Text="{Binding NewName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="AddOnEnter" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Value" FontSize="12" Margin="2,0,0,4" Foreground="{DynamicResource SpawnMutedBrush}" />
+                            <ui:TextBox PlaceholderText="True, False or a number" Text="{Binding NewValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="AddOnEnter" />
+                        </StackPanel>
+                        <ui:Button Grid.Column="4" VerticalAlignment="Bottom" Icon="Add24" Content="Add" Appearance="Primary" Padding="16,8" Command="{Binding AddCommand, Mode=OneTime}" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="2,10,0,0" Visibility="{Binding ProblemVisibility, Mode=OneWay}">
+                        <ui:SymbolIcon Symbol="ErrorCircle20" FontSize="16" Foreground="{DynamicResource SpawnAccentBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Problem, Mode=OneWay}" Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource SpawnAccentBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
 
-        <controls:OptionControl 
-            Header="{x:Static resources:Strings.Menu_FastFlags_Presets_MSAA_Title}">
-            <ComboBox Margin="5,0,0,0" Padding="10,5,10,5" Width="200" ItemsSource="{Binding MSAALevels.Keys, Mode=OneTime}" Text="{Binding SelectedMSAALevel, Mode=TwoWay}">
-                <ComboBox.ItemTemplate>
+            <Grid Margin="0,22,0,10">
+                <TextBlock Text="YOUR FLAGS" Style="{StaticResource SpawnSectionTitle}" Margin="2,0,0,0" VerticalAlignment="Center" />
+                <ui:Button HorizontalAlignment="Right" Icon="Delete20" Content="Remove all" Command="{Binding RemoveAllCommand, Mode=OneTime}" />
+            </Grid>
+
+            <Border Style="{StaticResource SpawnCard}" Visibility="{Binding NoFlagsVisibility, Mode=OneWay}">
+                <TextBlock Text="No flags yet. Add one above." Style="{StaticResource SpawnMuted}" />
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Flags, Mode=OneTime}">
+                <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <TextBlock Text="{Binding Path=., Converter={StaticResource EnumNameConverter}}" />
+                        <Border Style="{StaticResource SpawnCard}" Padding="16,10" Margin="0,0,0,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="180" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Name, Mode=OneTime}" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <ui:TextBox Grid.Column="1" Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" ToolTip="Change the value; it's set when you click away or press Enter" KeyDown="CommitOnEnter" />
+                                <ui:Button Grid.Column="2" Margin="8,0,0,0" Padding="8" Icon="Delete20" ToolTip="Remove this flag" Command="{Binding RemoveCommand}" />
+                            </Grid>
+                        </Border>
                     </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-        </controls:OptionControl>
-
-        <controls:OptionControl 
-            Header="{x:Static resources:Strings.Menu_FastFlags_Presets_FixDisplayScaling_Title}" 
-            Description="{x:Static resources:Strings.Menu_FastFlags_Presets_FixDisplayScaling_Description}">
-            <ui:ToggleSwitch IsChecked="{Binding FixDisplayScaling, Mode=TwoWay}" />
-        </controls:OptionControl>
-
-        <controls:OptionControl 
-            Header="{x:Static resources:Strings.Menu_FastFlags_Presets_TextureQuality_Title}">
-            <ComboBox Margin="5,0,0,0" Padding="10,5,10,5" Width="200" ItemsSource="{Binding TextureQualities.Keys, Mode=OneTime}" Text="{Binding SelectedTextureQuality, Mode=TwoWay}">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding Path=., Converter={StaticResource EnumNameConverter}}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-        </controls:OptionControl>
-
-        <controls:OptionControl 
-            Margin="0,24,0,0"
-            Header="{x:Static resources:Strings.Menu_FastFlags_Reset_Title}">
-            <ui:ToggleSwitch IsChecked="{Binding ResetConfiguration, Mode=TwoWay}" />
-        </controls:OptionControl>
-
-        <ui:CardAction Margin="0,8,0,0" Icon="EditSettings24" Command="{Binding OpenFastFlagEditorCommand}" Visibility="{Binding CanShowFastFlagEditor}">
-            <StackPanel>
-                <TextBlock FontSize="14" Text="{x:Static resources:Strings.Menu_FastFlagEditor_Title}" />
-                <TextBlock Margin="0,2,0,0" FontSize="12" Text="{x:Static resources:Strings.Menu_FastFlags_Editor_Description}" Padding="0,0,16,0"  Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-            </StackPanel>
-        </ui:CardAction>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
     </StackPanel>
 </ui:UiPage>

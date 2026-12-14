@@ -33,15 +33,12 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
     float3 x = max(c.rgb, 0);
     float l = dot(x, float3(0.2126, 0.7152, 0.0722));
 
-    // saturation, plus vibrance: dull colors get more of a boost than already-strong ones
     float s = max(x.r, max(x.g, x.b)) - min(x.r, min(x.g, x.b));
     x = lerp(l.xxx, x, {F(p.Saturation)} + {F(p.Vibrance)} * (1 - saturate(s)));
 
-    // contrast as a soft S-curve, so blacks and whites don't clip
     float3 y = saturate(x);
     x = lerp(x, y * y * (3 - 2 * y) + (x - y), {F(p.Contrast)});
 
-    // split toning: shadows and highlights tinted separately
     x += lerp({V(p.Shadows)}, {V(p.Highlights)}, saturate(l));
     x *= {V(p.Tint)};
 
@@ -49,7 +46,7 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
 }}";
 
         private const int OpRet = 62, OpRetc = 63, OpCustomData = 53, OpDclTemps = 104;
-        private const int TypeTemp = 0, TypeInput = 1, TypeOutput = 2;
+        private const int TypeTemp = 0, TypeInput = 1, TypeOutput = 2, TypeConstantBuffer = 8;
 
         private static bool IsDeclaration(int op) => op == OpCustomData || (op >= 88 && op <= 106) || (op >= 143 && op <= 163) || op == 206;
 
@@ -58,9 +55,12 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
         public static byte[] Apply(byte[] pack, Preset preset, out int changed) =>
             GraftAll(pack, Source(preset), IsTarget, out changed);
 
-        public static byte[] GraftAll(byte[] pack, string source, Func<string, bool> isTarget, out int changed, bool keepInputs = false)
+        public static byte[] GraftAll(byte[] pack, string source, Func<string, bool> isTarget, out int changed, bool keepInputs = false) =>
+            GraftAll(pack, new[] { source }, isTarget, out changed, keepInputs);
+
+        public static byte[] GraftAll(byte[] pack, IReadOnlyList<string> sources, Func<string, bool> isTarget, out int changed, bool keepInputs = false)
         {
-            var snippet = Snippet(D3DCompiler.Compile(source, "ps_5_0"));
+            var snippets = sources.Select(x => Snippet(D3DCompiler.Compile(x, "ps_5_0"))).ToList();
 
             var (nameList, table, records) = ShaderPack.ReadLayout(pack);
 
@@ -82,7 +82,14 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
                 if (size <= 12 + 32 || Encoding.ASCII.GetString(pack, offset + 12, 4) != "DXBC")
                     continue;
 
-                byte[]? grafted = Graft(pack.AsSpan(offset + 12, size - 12).ToArray(), snippet, keepInputs);
+                byte[] host = pack.AsSpan(offset + 12, size - 12).ToArray();
+                byte[]? grafted = null;
+                foreach (var snippet in snippets)
+                {
+                    grafted = Graft(host, snippet, keepInputs);
+                    if (grafted is not null)
+                        break;
+                }
                 if (grafted is null)
                     continue;
 
@@ -114,19 +121,46 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
         public static byte[]? GraftShader(byte[] dxbc, Preset preset) =>
             Graft(dxbc, Snippet(D3DCompiler.Compile(Source(preset), "ps_5_0")));
 
-        private record SnippetCode(uint[] Code, int Temps);
+        private record SnippetCode(uint[] Code, int Temps, int ColourReg = 0, int PosReg = -1, uint[]? PosDecl = null, uint CbSize = 0, List<uint[]>? Resources = null, int GridReg = -1, int ViewReg = -1);
+
+        private const int OpDclInputPs = 98, OpDclInputPsSiv = 100, OpDclOutput = 101, OpDclConstantBuffer = 89, OpDclResource = 88, OpDclSampler = 90;
 
         private static SnippetCode Snippet(byte[] dxbc)
         {
             var words = ShaderWords(dxbc, out _, out _);
             var code = new List<uint>();
-            int temps = 0;
+            int temps = 0, colourReg = 0, posReg = -1;
+            int gridReg = SignatureRegister(dxbc, "TEXCOORD", 1);
+            int viewReg = SignatureRegister(dxbc, "TEXCOORD", 2);
+            uint[]? posDecl = null;
+            uint cbSize = 0;
+            var resources = new List<uint[]>();
 
-            int i = 2;
+            int i = 2, depth = 0;
             while (i < words.Length)
             {
                 int op = (int)(words[i] & 0x7ff);
                 int len = InstructionLength(words, i);
+
+                if (op == 31 || op == 48 || op == 76) depth++;
+                else if (op == 21 || op == 22 || op == 23) depth--;
+                else if ((op == OpRet || op == OpRetc) && depth != 0)
+                    throw new InvalidOperationException("Grafted snippets can't return early");
+
+                if (op == OpDclInputPs && ((words[i + 1] >> 12) & 0xff) == TypeInput)
+                {
+                    if ((int)words[i + 2] != gridReg && (int)words[i + 2] != viewReg)
+                        colourReg = (int)words[i + 2];
+                }
+                else if (op == OpDclInputPsSiv && ((words[i + 1] >> 12) & 0xff) == TypeInput && words[i + 3] == 1)
+                {
+                    posReg = (int)words[i + 2];
+                    posDecl = words.AsSpan(i, len).ToArray();
+                }
+                else if (op == OpDclConstantBuffer && words[i + 2] == 0)
+                    cbSize = words[i + 3];
+                else if (op == OpDclResource || op == OpDclSampler)
+                    resources.Add(words.AsSpan(i, len).ToArray());
 
                 if (op == OpDclTemps)
                     temps = (int)words[i + 1];
@@ -138,12 +172,40 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
                 i += len;
             }
 
-            return new SnippetCode(code.ToArray(), temps);
+            return new SnippetCode(code.ToArray(), temps, colourReg, posReg, posDecl, cbSize, resources, gridReg, viewReg);
         }
 
         private static byte[]? Graft(byte[] dxbc, SnippetCode snippet, bool keepInputs = false)
         {
+            bool positioned = snippet.PosReg >= 0;
+            if (positioned)
+            {
+                dxbc = (byte[])dxbc.Clone();
+                if (!MarkPositionUsed(dxbc, (int)((snippet.PosDecl![1] >> 4) & 0xf)))
+                    return null;
+            }
+
             var words = ShaderWords(dxbc, out int chunkOffset, out int chunkLength);
+            if (snippet.Resources is { Count: > 0 } && !HasResources(words, snippet.Resources))
+                return null;
+            if (positioned)
+                words = PrepareForPosition(words, snippet);
+
+            int hostGrid = -1;
+            if (positioned && snippet.GridReg >= 0)
+            {
+                hostGrid = HostGridRegister(words);
+                if (hostGrid < 0)
+                    return null;
+            }
+
+            int hostView = -1;
+            if (positioned && snippet.ViewReg >= 0)
+            {
+                if (hostGrid < 0 || !HostSelfDot(words, hostGrid + 1))
+                    return null;
+                hostView = hostGrid + 1;
+            }
 
             int hostTemps = 0, tempsAt = -1, lastDecl = 2;
             for (int i = 2; i < words.Length;)
@@ -165,6 +227,10 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
                 int len = InstructionLength(graft, i);
                 RewriteOperands(graft, i, len, (type, index) => type switch
                 {
+                    TypeInput when positioned => index == snippet.PosReg ? (TypeInput, 0)
+                        : hostGrid >= 0 && index == snippet.GridReg ? (TypeInput, hostGrid)
+                        : hostView >= 0 && index == snippet.ViewReg ? (TypeInput, hostView)
+                        : (TypeTemp, result),
                     TypeInput => keepInputs && index != 0 ? (type, index) : (TypeTemp, result),
                     TypeTemp => (TypeTemp, snippetBase + index),
                     _ => (type, index)
@@ -236,6 +302,195 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
                 BinaryPrimitives.WriteUInt32LittleEndian(code.AsSpan(i * 4), head[i]);
 
             return ReplaceChunk(dxbc, chunkOffset, chunkLength, code);
+        }
+
+        private static bool HasResources(uint[] words, List<uint[]> wanted)
+        {
+            var have = new List<uint[]>();
+            for (int i = 2; i < words.Length;)
+            {
+                int op = (int)(words[i] & 0x7ff);
+                int len = InstructionLength(words, i);
+                if (!IsDeclaration(op))
+                    break;
+                if (op == OpDclResource || op == OpDclSampler)
+                    have.Add(words.AsSpan(i, len).ToArray());
+                i += len;
+            }
+            return wanted.All(w => have.Any(h => h.AsSpan().SequenceEqual(w)));
+        }
+
+        private static int SignatureRegister(byte[] dxbc, string semantic, int semanticIndex)
+        {
+            int chunks = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(28));
+            for (int c = 0; c < chunks; c++)
+            {
+                int at = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(32 + c * 4));
+                string tag = Encoding.ASCII.GetString(dxbc, at, 4);
+                if (tag != "ISGN" && tag != "ISG1")
+                    continue;
+
+                int body = at + 8;
+                int count = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(body));
+                int size = tag == "ISG1" ? 32 : 24;
+                int first = tag == "ISG1" ? 4 : 0;
+                for (int e = 0; e < count; e++)
+                {
+                    int el = body + 8 + e * size + first;
+                    int nameAt = body + BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(el));
+                    int end = nameAt;
+                    while (end < dxbc.Length && dxbc[end] != 0) end++;
+                    string name = Encoding.ASCII.GetString(dxbc, nameAt, end - nameAt);
+                    int index = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(el + 4));
+                    if (string.Equals(name, semantic, StringComparison.OrdinalIgnoreCase) && index == semanticIndex)
+                        return BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(el + 16));
+                }
+                return -1;
+            }
+            return -1;
+        }
+
+        private static int HostGridRegister(uint[] words)
+        {
+            for (int i = 2; i < words.Length;)
+            {
+                int op = (int)(words[i] & 0x7ff);
+                int len = InstructionLength(words, i);
+                if (!IsDeclaration(op) && op != OpCustomData)
+                {
+                    int input = -1;
+                    bool bounds = false;
+                    foreach (int s in OperandStarts(words, i, len))
+                    {
+                        uint token = words[s];
+                        int type = (int)((token >> 12) & 0xff);
+                        int dims = (int)((token >> 20) & 0x3);
+                        int at = s + 1;
+                        if ((token & 0x80000000u) != 0)
+                        {
+                            while ((words[at] & 0x80000000u) != 0) at++;
+                            at++;
+                        }
+                        int repr0 = (int)((token >> 22) & 0x7), repr1 = (int)((token >> 25) & 0x7);
+                        if (type == TypeInput && dims == 1 && repr0 == 0)
+                            input = (int)words[at];
+                        else if (type == TypeConstantBuffer && dims == 2 && repr0 == 0 && repr1 == 0 && words[at] == 0 && words[at + 1] == 23)
+                            bounds = true;
+                    }
+                    if (bounds && input > 0)
+                        return input;
+                }
+                i += len;
+            }
+            return -1;
+        }
+
+        private static bool HostSelfDot(uint[] words, int reg)
+        {
+            const int OpDp3 = 16;
+            for (int i = 2; i < words.Length;)
+            {
+                int op = (int)(words[i] & 0x7ff);
+                int len = InstructionLength(words, i);
+                if (op == OpDp3)
+                {
+                    var inputs = new List<int>();
+                    foreach (int s in OperandStarts(words, i, len))
+                    {
+                        uint token = words[s];
+                        int type = (int)((token >> 12) & 0xff);
+                        int dims = (int)((token >> 20) & 0x3);
+                        int at = s + 1;
+                        if ((token & 0x80000000u) != 0)
+                        {
+                            while ((words[at] & 0x80000000u) != 0) at++;
+                            at++;
+                        }
+                        if (type == TypeInput && dims == 1 && ((token >> 22) & 0x7) == 0)
+                            inputs.Add((int)words[at]);
+                    }
+                    if (inputs.Count == 2 && inputs[0] == reg && inputs[1] == reg)
+                        return true;
+                }
+                i += len;
+            }
+            return false;
+        }
+
+        private static bool MarkPositionUsed(byte[] dxbc, int mask)
+        {
+            int chunks = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(28));
+            for (int c = 0; c < chunks; c++)
+            {
+                int at = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(32 + c * 4));
+                string tag = Encoding.ASCII.GetString(dxbc, at, 4);
+                if (tag != "ISGN" && tag != "ISG1")
+                    continue;
+
+                int body = at + 8;
+                int count = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(body));
+                int size = tag == "ISG1" ? 32 : 24;
+                int first = tag == "ISG1" ? 4 : 0;
+                for (int e = 0; e < count; e++)
+                {
+                    int el = body + 8 + e * size + first;
+                    int sysValue = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(el + 8));
+                    int register = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(el + 16));
+                    if (sysValue == 1 && register == 0)
+                    {
+                        dxbc[el + 21] |= (byte)mask;
+                        return true;
+                    }
+                }
+                return false;
+            }
+            return false;
+        }
+
+        private static uint[] PrepareForPosition(uint[] words, SnippetCode snippet)
+        {
+            var list = words.ToList();
+            uint mask = (snippet.PosDecl![1] >> 4) & 0xf;
+            bool haveInput = false, haveCb = false;
+            int firstOutput = -1, firstDecl = -1;
+
+            for (int i = 2; i < list.Count;)
+            {
+                int op = (int)(list[i] & 0x7ff);
+                int len = InstructionLength(list, i);
+                if (!IsDeclaration(op))
+                    break;
+                if (firstDecl < 0 && op != 106)
+                    firstDecl = i;
+
+                if ((op == OpDclInputPs || op == OpDclInputPsSiv || op == 99) && ((list[i + 1] >> 12) & 0xff) == TypeInput && list[i + 2] == 0)
+                {
+                    list[i + 1] |= mask << 4;
+                    haveInput = true;
+                }
+                else if (op == OpDclConstantBuffer && list[i + 2] == 0)
+                {
+                    if (list[i + 3] < snippet.CbSize)
+                        list[i + 3] = snippet.CbSize;
+                    haveCb = true;
+                }
+                else if (op == OpDclOutput && firstOutput < 0)
+                    firstOutput = i;
+
+                i += len;
+            }
+
+            if (!haveInput)
+            {
+                var decl = (uint[])snippet.PosDecl.Clone();
+                decl[2] = 0;
+                list.InsertRange(firstOutput >= 0 ? firstOutput : firstDecl, decl);
+            }
+
+            if (!haveCb && snippet.CbSize > 0)
+                list.InsertRange(firstDecl >= 0 ? firstDecl : 2, new uint[] { (uint)OpDclConstantBuffer | (4u << 24), 0x208e46, 0, snippet.CbSize });
+
+            return list.ToArray();
         }
 
         #region DXBC plumbing

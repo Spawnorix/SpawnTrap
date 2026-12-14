@@ -10,6 +10,11 @@ namespace Spawntrap.Integrations.Skies
         public string Functions { get; init; } = "";
         public string Pixel { get; init; } = "";
         public SortedDictionary<string, float> Defaults { get; init; } = new();
+        public bool Keep { get; set; }
+
+        public bool Smooth { get; set; }
+
+        public static SkyEffect Plain() => new() { Key = "plain", Label = "Plain", Pixel = "return rgb;", Keep = true };
 
         private static string Hlsl(string name)
         {
@@ -45,21 +50,22 @@ namespace Spawntrap.Integrations.Skies
             ("lanterns", "Lantern Festival"),
             ("sunsetocean", "Sunset Ocean"),
             ("gif", "GIF"),
+            ("clockprobe", "Clock test"),
         };
 
         public static SkyEffect Get(string key, string? gifPath = null) => key switch
         {
-            "rain" => Make(key, "Rain", new[] { "rain_functions.hlsl" }, "rain_effect.hlsl",
+            "rain" => Make(key, "Rain", new[] { "rain_functions.hlsl", "fall_functions.hlsl" }, "rain_effect.hlsl",
                 ("RAIN", 2.8f), ("SPEED", 0.5f), ("SLANT", 0.34f), ("SOFT", 1.0f), ("DARK", 1.0f), ("MIST", 1.0f)),
-            "storm" => Make(key, "Storm", new[] { "rain_functions.hlsl" }, "storm_effect.hlsl",
+            "storm" => Make(key, "Storm", new[] { "rain_functions.hlsl", "fall_functions.hlsl" }, "storm_effect.hlsl",
                 ("RAIN", 2.8f), ("LIGHTNING", 1.0f), ("SPEED", 1.0f), ("SLANT", 0.34f), ("SOFT", 0.0f)),
-            "snow" => Make(key, "Snow", new[] { "snow_functions.hlsl" }, "snow_effect.hlsl",
+            "snow" => Make(key, "Snow", new[] { "snow_functions.hlsl", "fall_functions.hlsl" }, "snow_effect.hlsl",
                 ("AMOUNT", 1.0f), ("SPEED", 1.0f), ("DENSITY", 0.45f), ("SLANT", 0.14f)),
             "aurora" => Make(key, "Aurora", new[] { "aurora_functions.hlsl" }, "aurora_effect.hlsl",
                 ("SPEED", 0.9f), ("TOP", 62.0f), ("DIM", 0.08f), ("GLOW", 0.75f), ("STARS", 0.8f)),
             "sakura" => Make(key, "Sakura", new[] { "sakura_functions.hlsl" }, "sakura_effect.hlsl",
                 ("PETALS", 0.70f), ("SPEED", 1.0f), ("GLIDE", 1.0f), ("SWAYS", 0.8f), ("TREES", 1.0f), ("LEVEL", 0.58f)),
-            "neotokyo" => Make(key, "Neo Tokyo", new[] { "rain_functions.hlsl", "neotokyo_glyphs.hlsl", "neotokyo_functions.hlsl" }, "neotokyo_effect.hlsl",
+            "neotokyo" => Make(key, "Neo Tokyo", new[] { "rain_functions.hlsl", "neotokyo_glyphs.hlsl", "neotokyo_functions.hlsl", "fall_functions.hlsl" }, "neotokyo_effect.hlsl",
                 ("RAIN", 0.45f), ("SPEED", 0.4f), ("SLANT", 0.10f), ("SOFT", 1.0f), ("NEON", 1.0f), ("LEVEL", 1.0f)),
             "shootingstars" => Make(key, "Shooting Stars", new[] { "stars_functions.hlsl" }, "stars_effect.hlsl",
                 ("STARS", 1.0f), ("MILKY", 1.0f), ("METEORS", 1.0f), ("LEVEL", 1.0f)),
@@ -71,6 +77,7 @@ namespace Spawntrap.Integrations.Skies
                 ("SIZE", 1.0f), ("GRID", 1.0f), ("LEVEL", 0.9f)),
             "bloodmoon" => Make(key, "Blood Moon", new[] { "bloodmoon_functions.hlsl" }, "bloodmoon_effect.hlsl",
                 ("SIZE", 1.0f), ("CLOUDS", 1.0f), ("FOG", 1.0f), ("LEVEL", 1.0f)),
+            "clockprobe" => Make(key, "Clock test", Array.Empty<string>(), "clockprobe_effect.hlsl"),
             "gif" => GifSky.Make(gifPath ?? throw new Exception("Pick a GIF first"), Hlsl("gif_functions.hlsl"), Hlsl("gif_effect.hlsl")),
             _ => throw new ArgumentException($"Unknown sky effect '{key}'")
         };
@@ -88,13 +95,13 @@ namespace Spawntrap.Integrations.Skies
         private string Fill(string template) => template.Replace("@FUNCTIONS@", Functions).Replace("@EFFECT@", Pixel);
 
         public string PixelSource(string name) =>
-            Defines(Defaults, ("RGBE", name.Contains("RGBE") ? 1 : 0), ("LINEAR", name.Contains("Linear") ? 1 : 0), ("ENV", name.Contains("Env") ? 1 : 0), ("HAS_EFFECT", 1))
+            Defines(Defaults, ("RGBE", name.Contains("RGBE") ? 1 : 0), ("LINEAR", name.Contains("Linear") ? 1 : 0), ("ENV", name.Contains("Env") ? 1 : 0), ("HAS_EFFECT", 1), ("KEEP", Keep && !name.Contains("Env") ? 1 : 0), ("SMOOTH", Smooth ? 1 : 0))
             + Fill(Hlsl("pixel.hlsl"));
 
         public string ClassicPixelSource(string name)
         {
             bool linear = name.Contains("Linear");
-            return Defines(Defaults, ("RGBE", name.Contains("RGBE") ? 1 : 0), ("LINEAR", linear ? 1 : 0), ("VCOLOR", !linear || name.Contains("VColor") ? 1 : 0), ("ENV", 0), ("HAS_EFFECT", 1))
+            return Defines(Defaults, ("RGBE", name.Contains("RGBE") ? 1 : 0), ("LINEAR", linear ? 1 : 0), ("VCOLOR", !linear || name.Contains("VColor") ? 1 : 0), ("ENV", 0), ("HAS_EFFECT", 1), ("SMOOTH", Smooth ? 1 : 0))
                 + Fill(Hlsl("classic_pixel.hlsl"));
         }
 

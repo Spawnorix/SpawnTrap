@@ -16,6 +16,63 @@ namespace Spawntrap
 
         public bool Changed => !OriginalProp.SequenceEqual(Prop);
 
+        public static readonly IReadOnlyList<string> AllowedFlags = new[]
+        {
+            "DFIntCSGLevelOfDetailSwitchingDistance",
+            "DFIntCSGLevelOfDetailSwitchingDistanceL12",
+            "DFIntCSGLevelOfDetailSwitchingDistanceL23",
+            "DFIntCSGLevelOfDetailSwitchingDistanceL34",
+            "FFlagHandleAltEnterFullscreenManually",
+            "DFFlagTextureQualityOverrideEnabled",
+            "DFIntTextureQualityOverride",
+            "FIntDebugForceMSAASamples",
+            "DFFlagDisableDPIScale",
+            "FFlagDebugGraphicsPreferD3D11",
+            "FFlagDebugSkyGray",
+            "DFFlagDebugPauseVoxelizer",
+            "DFIntDebugFRMQualityLevelOverride",
+            "FIntFRMMaxGrassDistance",
+            "FIntFRMMinGrassDistance",
+            "FFlagDebugGraphicsPreferVulkan",
+            "FFlagDebugGraphicsPreferOpenGL",
+            "FIntGrassMovementReducedMotionFactor",
+        };
+
+        public static string? AllowedName(string name) =>
+            AllowedFlags.FirstOrDefault(x => String.Equals(x, name.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        public static string? NormalizeValue(string flag, string value, out string? problem)
+        {
+            problem = null;
+            value = value.Trim();
+
+            if (flag.StartsWith("FFlag") || flag.StartsWith("DFFlag"))
+            {
+                if (value.Equals("true", StringComparison.OrdinalIgnoreCase) || value == "1")
+                    return "True";
+                if (value.Equals("false", StringComparison.OrdinalIgnoreCase) || value == "0")
+                    return "False";
+                problem = $"{flag} is on/off: use True or False.";
+                return null;
+            }
+
+            if (flag.StartsWith("FInt") || flag.StartsWith("DFInt"))
+            {
+                if (Int32.TryParse(value, out int number))
+                    return number.ToString();
+                problem = $"{flag} takes a whole number, like 0 or 4.";
+                return null;
+            }
+
+            if (value.Length == 0)
+            {
+                problem = "Type a value.";
+                return null;
+            }
+
+            return value;
+        }
+
         public static IReadOnlyDictionary<string, string> PresetFlags = new Dictionary<string, string>
         {
             { "Rendering.ManualFullscreen", "FFlagHandleAltEnterFullscreenManually" },
@@ -125,6 +182,12 @@ namespace Spawntrap
 
         public override void Save()
         {
+            foreach (string key in Prop.Keys.Where(x => AllowedName(x) is null).ToList())
+            {
+                App.Logger.WriteLine("FastFlagManager::Save", $"Dropping '{key}': not on Roblox's allowlist");
+                Prop.Remove(key);
+            }
+
             foreach (var pair in Prop)
                 Prop[pair.Key] = pair.Value.ToString()!;
 

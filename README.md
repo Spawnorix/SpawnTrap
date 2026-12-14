@@ -43,7 +43,7 @@ Spawntrap updates itself when a new version comes out.
 
 ## Skies and textures
 
-The skies and textures are a separate download, so the app stays small. In Spawntrap, go to **World** and click **Get packs** (about 700 MB, one time).
+The skies and textures are a separate download, so the app stays small. In Spawntrap, go to **World** and click **Get packs** (about 660 MB, one time).
 
 **Add your own sky:** click **Add sky** and pick a folder with 6 images named `back`, `front`, `left`, `right`, `up` and `down` (PNG or JPG). Roblox-style names like `SkyboxBk` work too. You can also pick a folder that has several sky folders inside.
 

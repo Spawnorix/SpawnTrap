@@ -63,6 +63,11 @@ namespace Spawntrap.Models.Persistable
         public int WorldGlow { get; set; } = 0;
         public bool WorldReplaceGameSkies { get; set; } = false;
         public string? WorldSkyEffect { get; set; } = null;
+        public bool WorldSmoothSky { get; set; } = true;
+        public int WorldRain3D { get; set; } = 0;
+        public int WorldSnow3D { get; set; } = 0;
+        public bool WorldDrunk { get; set; } = false;
+        public bool WorldLightning { get; set; } = false;
         public string? WorldSkyGif { get; set; } = null;
         public int WorldTerrain { get; set; } = 0;
         public int WorldWet { get; set; } = 0;

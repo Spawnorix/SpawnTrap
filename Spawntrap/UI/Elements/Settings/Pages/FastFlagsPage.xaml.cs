@@ -1,8 +1,8 @@
 ﻿using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 
 using Spawntrap.UI.ViewModels.Settings;
-using Wpf.Ui.Mvvm.Contracts;
 
 namespace Spawntrap.UI.Elements.Settings.Pages
 {
@@ -21,17 +21,7 @@ namespace Spawntrap.UI.Elements.Settings.Pages
         private void SetupViewModel()
         {
             _viewModel = new FastFlagsViewModel();
-
-            _viewModel.OpenFlagEditorEvent += OpenFlagEditor;
-            _viewModel.RequestPageReloadEvent += (_, _) => SetupViewModel();
-
             DataContext = _viewModel;
-        }
-
-        private void OpenFlagEditor(object? sender, EventArgs e)
-        {
-            if (Window.GetWindow(this) is INavigationWindow window)
-                    window.Navigate(typeof(FastFlagEditorPage));
         }
 
         private void Page_Loaded(object sender, RoutedEventArgs e)
@@ -45,8 +35,23 @@ namespace Spawntrap.UI.Elements.Settings.Pages
             SetupViewModel();
         }
 
-        private void ValidateInt32(object sender, TextCompositionEventArgs e) => e.Handled = e.Text != "-" && !Int32.TryParse(e.Text, out int _);
-        
-        private void ValidateUInt32(object sender, TextCompositionEventArgs e) => e.Handled = !UInt32.TryParse(e.Text, out uint _);
+        private void AddOnEnter(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter)
+                return;
+
+            (sender as TextBox)?.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            _viewModel.AddCommand.Execute(null);
+            e.Handled = true;
+        }
+
+        private void CommitOnEnter(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter)
+                return;
+
+            (sender as TextBox)?.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            e.Handled = true;
+        }
     }
 }

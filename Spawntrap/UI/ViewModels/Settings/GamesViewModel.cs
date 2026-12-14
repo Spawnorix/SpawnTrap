@@ -26,7 +26,23 @@ namespace Spawntrap.UI.ViewModels.Settings
     public class GameCard : GameIconItem
     {
         public GameProfile Profile { get; init; } = null!;
-        public string Summary { get; set; } = "";
+        public string Summary => Profile.Paused ? "Paused: uses your normal settings" : GameProfiles.Describe(Profile.Look);
+
+        public bool Active
+        {
+            get => !Profile.Paused;
+            set
+            {
+                if (Profile.Paused != value)
+                    return;
+
+                Profile.Paused = !value;
+                GameProfiles.Save();
+                OnPropertyChanged(nameof(Active));
+                OnPropertyChanged(nameof(Summary));
+            }
+        }
+
         public ICommand EditCommand { get; init; } = null!;
         public ICommand RemoveCommand { get; init; } = null!;
     }
@@ -158,7 +174,6 @@ namespace Spawntrap.UI.ViewModels.Settings
                     UniverseId = profile.UniverseId,
                     Profile = profile,
                     Name = profile.Name,
-                    Summary = GameProfiles.Describe(profile.Look),
                     EditCommand = new RelayCommand(() => OpenEditor(card)),
                     RemoveCommand = new RelayCommand(() => RemoveGame(card))
                 };

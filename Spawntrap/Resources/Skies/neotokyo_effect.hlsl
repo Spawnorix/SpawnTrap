@@ -101,8 +101,12 @@
 #endif
 
 #if !ENV
+#if SMOOTH
+    float rain = SmoothRain(n, clock, SPEED * 2.5, SLANT, RAIN);
+#else
     float2 screen = i.position.xy * G[50].xy;
     float rain = Downpour(screen, G[50].y / G[50].x, clock);
+#endif
     float3 lit = lerp(float3(0.24, 0.18, 0.32), float3(0.18, 0.20, 0.30), up) + (sky * 0.55) + (glow * 0.8);
     sky += rain * lit * 0.55;
 #endif

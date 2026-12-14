@@ -37,8 +37,12 @@
     float3 distant = normalize(float3(cos(bearing + 2.4), 0.25, sin(bearing + 2.4)));
     sky += step(0.82, Hash1(beat + 9.1)) * swell * 0.35 * LIGHTNING * pow(saturate(dot(n, distant)), 6.0) * (0.30 + cloud) * lit;
 
+#if SMOOTH
+    float rain = SmoothRain(n, clock, SPEED, SLANT, RAIN);
+#else
     float2 screen = i.position.xy * G[50].xy;
     float rain = Downpour(screen, G[50].y / G[50].x, clock);
+#endif
     sky += rain * float3(0.45, 0.50, 0.58) * (0.50 + (0.35 * flash)) * (0.85 - (0.30 * haze));
     sky = lerp(sky, float3(0.26, 0.29, 0.33), haze * 0.10);
 #endif
