@@ -298,6 +298,8 @@ namespace Spawntrap
         {
             const string LOG_IDENT = "LaunchHandler::LaunchWatcher";
 
+            Utility.Preload.Start();
+
             var watcher = new Watcher();
 
             Task.Run(watcher.Run).ContinueWith(t => 

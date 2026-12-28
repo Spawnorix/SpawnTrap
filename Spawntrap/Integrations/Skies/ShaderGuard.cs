@@ -96,7 +96,7 @@ namespace Spawntrap.Integrations.Skies
                 {
                     if (_device == IntPtr.Zero)
                     {
-                        foreach (int driver in new[] { 1 , 5  })
+                        foreach (int driver in new[] { 5, 1 })
                             if (D3D11CreateDevice(IntPtr.Zero, driver, IntPtr.Zero, 0, IntPtr.Zero, 0, 7, out _device, IntPtr.Zero, IntPtr.Zero) >= 0)
                                 break;
                     }

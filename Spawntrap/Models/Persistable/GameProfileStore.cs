@@ -54,6 +54,9 @@ namespace Spawntrap.Models.Persistable
         public string? WorldSkyGif { get; set; } = null;
         public int WorldTerrain { get; set; } = 0;
         public int WorldWet { get; set; } = 0;
+        public int WorldRelief { get; set; } = 0;
+        public int WorldTrace { get; set; } = 0;
+        public int WorldAir { get; set; } = 0;
         public int WorldAO { get; set; } = 0;
         public int WorldGrass { get; set; } = 0;
         public bool WorldSunMoon { get; set; } = false;

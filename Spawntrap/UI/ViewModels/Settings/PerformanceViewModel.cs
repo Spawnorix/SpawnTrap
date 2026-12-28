@@ -51,29 +51,20 @@ namespace Spawntrap.UI.ViewModels.Settings
             }
         }
 
-        private const string FpsFlag = "DFIntTaskSchedulerTargetFps";
-
         public static readonly int[] FpsCaps = { 0, 30, 60, 75, 120, 144, 165, 180, 240, 360, 9999 };
 
         public List<string> FpsCapNames { get; } = FpsCaps
-            .Select(x => x switch { 0 => "Roblox default", 9999 => "Unlimited", _ => $"{x} FPS" })
+            .Select(x => x switch { 0 => "Set in Roblox", 9999 => "Unlimited", _ => $"{x} FPS" })
             .ToList();
 
         public int FpsCapIndex
         {
             get
             {
-                if (!int.TryParse(App.FastFlags.GetValue(FpsFlag), out int fps))
-                    return 0;
-
-                int index = Array.IndexOf(FpsCaps, fps);
+                int index = Array.IndexOf(FpsCaps, App.Settings.Prop.FpsCap);
                 return index < 0 ? 0 : index;
             }
-            set
-            {
-                int fps = FpsCaps[Math.Clamp(value, 0, FpsCaps.Length - 1)];
-                App.FastFlags.SetValue(FpsFlag, fps == 0 ? null : fps);
-            }
+            set => App.Settings.Prop.FpsCap = FpsCaps[Math.Clamp(value, 0, FpsCaps.Length - 1)];
         }
 
         public bool MultiInstanceEnabled

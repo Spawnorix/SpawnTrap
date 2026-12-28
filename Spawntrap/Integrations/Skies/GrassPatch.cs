@@ -32,10 +32,8 @@ float Noise(float2 p)
     return lerp(lerp(Hash(i), Hash(i + float2(1, 0)), f.x), lerp(Hash(i + float2(0, 1)), Hash(i + 1), f.x), f.y);
 }}
 
-// v0 = the grass color Roblox computed, v1 = the host's own light-grid coordinates
 float4 main(float4 c : TEXCOORD0, float4 grid : TEXCOORD1) : SV_Target
 {{
-    // no early returns: the graft takes the snippet's code up to its first ret
     float3 scale = cb0[21].xyz;
     bool valid = abs(scale.x) > 1e-6 && abs(scale.y) > 1e-6 && abs(scale.z) > 1e-6;
 
@@ -46,18 +44,15 @@ float4 main(float4 c : TEXCOORD0, float4 grid : TEXCOORD1) : SV_Target
 
     float2 p = world.xz;
 
-    // big patches: lusher / darker areas, and some dry ones
     float patch = Noise(p / 14) * 0.65 + Noise(p / 47 + 31) * 0.35;
     float dry = smoothstep(0.55, 0.85, Noise(p / 33 + 7)) * {F(o.Dry)};
 
-    // each blade (a cell about a third of a stud) its own shade
     float blade = Hash(floor(p * 3) + 0.5) - 0.5;
 
     float bright = 1 + (patch - 0.5) * 0.55 * {F(o.Patch)} + blade * 0.28 * {F(o.Blade)};
-    float3 tint = lerp(float3(0.93, 1.03, 0.97), float3(1.16, 1.0, 0.6), dry);       // lush green -> straw
+    float3 tint = lerp(float3(0.93, 1.03, 0.97), float3(1.16, 1.0, 0.6), dry);
     tint = lerp(float3(1, 1, 1), tint, {F(o.Patch)});
 
-    // Roblox's grass is yellow-green: move it toward real foliage
     tint *= lerp(float3(1, 1, 1), float3(0.88, 0.97, 1.0), {F(o.Olive)} * (1 - dry));
 
     float3 x = c.rgb * lerp(float3(1, 1, 1), tint * bright, fade);

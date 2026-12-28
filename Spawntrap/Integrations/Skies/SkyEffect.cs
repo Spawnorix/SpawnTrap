@@ -50,7 +50,6 @@ namespace Spawntrap.Integrations.Skies
             ("lanterns", "Lantern Festival"),
             ("sunsetocean", "Sunset Ocean"),
             ("gif", "GIF"),
-            ("clockprobe", "Clock test"),
         };
 
         public static SkyEffect Get(string key, string? gifPath = null) => key switch

@@ -42,6 +42,7 @@ namespace Spawntrap.UI.Elements.Settings
                 ShowAlreadyRunningSnackbar();
 
             LoadState();
+            Spawntrap.Utility.Preload.Start();
         }
 
         public void LoadState()

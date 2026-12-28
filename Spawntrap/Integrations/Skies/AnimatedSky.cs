@@ -175,6 +175,11 @@ namespace Spawntrap.Integrations.Skies
             if (rain is not null && (wet is null || wet.Value < rain.Value))
                 wet = WetPatch.Levels.FirstOrDefault(x => x.Value == rain.Value) ?? wet;
             var (gloss, reflections) = WetPatch.Combine(GlossPatch.Get(App.Settings.Prop.WorldGloss), GlossPatch.GetReflection(App.Settings.Prop.WorldReflections), wet);
+            bool oiled = OilPatch.Enabled;
+            bool mirror = MirrorPatch.Enabled;
+            var relief = ReliefPatch.Current;
+            var trace = TracePatch.Current;
+            var air = AirPatch.Current;
             var terrain = TerrainPatch.Current;
             var ao = AoPatch.Current;
             var grass = GrassPatch.Current;
@@ -188,7 +193,7 @@ namespace Spawntrap.Integrations.Skies
             bool drunk = DrunkPatch.Enabled;
             bool keep = !String.IsNullOrEmpty(App.Settings.Prop.WorldSky) || !String.IsNullOrEmpty(effectKey);
 
-            if (!keep && gloss is null && reflections is null && color is null && !post.Any && !hideSky && fog is null && shadows is null && water is null && terrain is null && ao is null && grass is null && rain is null && snow is null && !drunk)
+            if (!keep && gloss is null && reflections is null && color is null && !post.Any && !hideSky && fog is null && shadows is null && water is null && terrain is null && ao is null && grass is null && rain is null && snow is null && relief is null && trace is null && air is null && !drunk)
             {
                 RemoveModPack();
                 return;
@@ -217,6 +222,11 @@ namespace Spawntrap.Integrations.Skies
                 + (gif is null ? "" : Convert.ToHexString(MD5.HashData(File.ReadAllBytes(gif))))
                 + "|gloss" + (gloss?.Scale ?? 1f).ToString("R", CultureInfo.InvariantCulture)
                 + "|refl" + (reflections?.Scale ?? 0.04f).ToString("R", CultureInfo.InvariantCulture)
+                + "|oil" + (oiled ? Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(OilPatch.Key()))) : "")
+                + "|mirror" + (mirror ? Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(MirrorPatch.Key()))) : "")
+                + "|relief" + (relief is null ? "" : Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(ReliefPatch.Key(relief)))))
+                + "|trace" + (trace is null ? "" : Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(TracePatch.Key(trace)))))
+                + "|air" + (air is null ? "" : Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(AirPatch.Key(air)))))
                 + "|color" + (color is null ? "" : Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(ColorGrade.Source(color)))))
                 + "|skyrefl" + skyMode
                 + "|fog" + (fog?.Amount ?? 1f).ToString("R", CultureInfo.InvariantCulture)
@@ -266,6 +276,9 @@ namespace Spawntrap.Integrations.Skies
                 if (water is not null)
                     built = Step("Water", "Improving water...", p => (WaterPatch.Apply(p, water, out int n), n), n => $"Water '{water.Label}': patched {n} shaders");
 
+                if (relief is not null)
+                    built = Step("Surface depth", "Adding depth...", p => (ReliefPatch.Apply(p, relief, out int n, out _), n), n => $"Surface depth '{relief.Label}': patched {n} shaders");
+
                 if (gloss is not null || reflections is not null)
                     built = Step("Gloss", "Adding gloss...", p => (p, GlossPatch.Apply(p, gloss, reflections)), n => $"Gloss '{gloss?.Label ?? "Off"}', reflections '{reflections?.Label ?? "Off"}': patched {n} shaders");
 
@@ -274,6 +287,15 @@ namespace Spawntrap.Integrations.Skies
 
                 if (grass is not null)
                     built = Step("Grass", "Coloring grass...", p => (GrassPatch.Apply(p, grass, out int n), n), n => $"Grass '{grass.Label}' grafted onto {n} shaders");
+
+                if (trace is not null)
+                    built = Step("Ray-traced light", "Tracing light...", p => (TracePatch.Apply(p, trace, out int n), n), n => $"Ray-traced light '{trace.Label}' grafted onto {n} shaders");
+
+                if (oiled)
+                    built = Step("Oil coat", "Adding oil...", p => (OilPatch.Apply(p, out int n), n), n => $"Oil coat grafted onto {n} shaders");
+
+                if (mirror)
+                    built = Step("Realistic gloss", "Tracing reflections...", p => (MirrorPatch.Apply(p, out int n), n), n => $"Realistic gloss grafted onto {n} shaders");
 
                 if (ao is not null)
                     built = Step("Ambient occlusion", "Deepening shading...", p => (AoPatch.Apply(p, ao, out int n), n), n => $"Ambient occlusion '{ao.Label}': replaced {n} passes");
@@ -286,6 +308,9 @@ namespace Spawntrap.Integrations.Skies
 
                 if (fog is not null)
                     built = Step("Fog", "Thinning fog...", p => (FogPatch.Apply(p, fog.Amount, out int n), n), n => $"Fog '{fog.Label}': patched {n} shaders");
+
+                if (air is not null)
+                    built = Step("Sun shafts", "Lighting the air...", p => (AirPatch.Apply(p, air, out int n), n), n => $"Sun shafts '{air.Label}' grafted onto {n} shaders");
 
                 if (rain is not null)
                     built = Step("3D rain", "Adding rain...", p => (RainPatch.Apply(p, rain, out int n, effectKey == "storm" && App.Settings.Prop.WorldLightning), n), n => $"3D rain '{rain.Label}' grafted onto {n} shaders");

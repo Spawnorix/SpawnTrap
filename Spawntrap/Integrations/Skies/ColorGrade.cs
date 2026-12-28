@@ -3,7 +3,7 @@ using System.Globalization;
 
 namespace Spawntrap.Integrations.Skies
 {
-    public static class ColorGrade
+    public static partial class ColorGrade
     {
         public record Preset(string Key, string Label, float Saturation, float Vibrance, float Contrast,
             float[] Tint, float[] Shadows, float[] Highlights);
@@ -58,9 +58,10 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
         public static byte[] GraftAll(byte[] pack, string source, Func<string, bool> isTarget, out int changed, bool keepInputs = false) =>
             GraftAll(pack, new[] { source }, isTarget, out changed, keepInputs);
 
-        public static byte[] GraftAll(byte[] pack, IReadOnlyList<string> sources, Func<string, bool> isTarget, out int changed, bool keepInputs = false)
+        public static byte[] GraftAll(byte[] pack, IReadOnlyList<string> sources, Func<string, bool> isTarget, out int changed, bool keepInputs = false, IReadOnlyList<string>? linearSources = null)
         {
             var snippets = sources.Select(x => Snippet(D3DCompiler.Compile(x, "ps_5_0"))).ToList();
+            var linearSnippets = linearSources?.Select(x => Snippet(D3DCompiler.Compile(x, "ps_5_0"))).ToList();
 
             var (nameList, table, records) = ShaderPack.ReadLayout(pack);
 
@@ -84,7 +85,7 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
 
                 byte[] host = pack.AsSpan(offset + 12, size - 12).ToArray();
                 byte[]? grafted = null;
-                foreach (var snippet in snippets)
+                foreach (var snippet in linearSnippets is null || OutputsDisplayColour(host) ? snippets : linearSnippets)
                 {
                     grafted = Graft(host, snippet, keepInputs);
                     if (grafted is not null)
@@ -302,6 +303,33 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
                 BinaryPrimitives.WriteUInt32LittleEndian(code.AsSpan(i * 4), head[i]);
 
             return ReplaceChunk(dxbc, chunkOffset, chunkLength, code);
+        }
+
+        internal static bool OutputsDisplayColour(byte[] dxbc)
+        {
+            const int OpMul = 56, OpSqrt = 75;
+            var words = ShaderWords(dxbc, out _, out _);
+            int since = int.MaxValue;
+            for (int i = 2; i < words.Length;)
+            {
+                int op = (int)(words[i] & 0x7ff);
+                int len = InstructionLength(words, i);
+                if (op == OpSqrt && since <= 6)
+                    return true;
+                if (since < int.MaxValue)
+                    since++;
+                if (op == OpMul && (words[i] & 0x2000) != 0)
+                {
+                    foreach (int s in OperandStarts(words, i, len))
+                    {
+                        uint token = words[s];
+                        if (((token >> 12) & 0xff) == TypeConstantBuffer && ((token >> 20) & 0x3) == 2 && ((token >> 4) & 0xff) == 0x55 && words[s + 1] == 0 && words[s + 2] == 20)
+                            since = 0;
+                    }
+                }
+                i += len;
+            }
+            return false;
         }
 
         private static bool HasResources(uint[] words, List<uint[]> wanted)

@@ -569,7 +569,15 @@ namespace Spawntrap
 
             try
             {
-                try { owned = mutex.WaitOne(TimeSpan.FromMinutes(3)); }
+                try
+                {
+                    owned = mutex.WaitOne(0);
+                    if (!owned)
+                    {
+                        status?.Invoke("Finishing your new look...");
+                        owned = mutex.WaitOne(TimeSpan.FromMinutes(3));
+                    }
+                }
                 catch (AbandonedMutexException) { owned = true; }
 
                 Integrations.Skies.AnimatedSky.Sync(versionDirectory, status);
@@ -740,6 +748,8 @@ namespace Spawntrap
                 foreach (string source in Directory.EnumerateFiles(folder, "*.dds", SearchOption.AllDirectories))
                     known.Add(Path.GetRelativePath(folder, source));
 
+            AddDepthMaps(wanted, known);
+
             foreach (string relative in known)
             {
                 if (relative.StartsWith("sky" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
@@ -757,6 +767,31 @@ namespace Spawntrap
                     File.Delete(target);
                 }
             }
+        }
+
+        private static void AddDepthMaps(Dictionary<string, string> wanted, HashSet<string> known)
+        {
+            foreach (string relative in known.Where(x => Path.GetFileName(x).Equals("normal.dds", StringComparison.OrdinalIgnoreCase)).ToList())
+                known.Add(Path.Combine(Path.GetDirectoryName(relative)!, "normaldetail.dds"));
+
+            if (App.Settings.Prop.WorldRelief == 0)
+                return;
+
+            Parallel.ForEach(wanted.Where(x => Path.GetFileName(x.Key).Equals("normal.dds", StringComparison.OrdinalIgnoreCase)).ToList(), entry =>
+            {
+                try
+                {
+                    string map = Integrations.Skies.DepthMaps.Cached(entry.Value, Path.Combine(Root, "depth"));
+                    if (map.Length > 0)
+                        lock (wanted)
+                            wanted[Path.Combine(Path.GetDirectoryName(entry.Key)!, "normaldetail.dds")] = map;
+                }
+                catch (Exception ex)
+                {
+                    App.Logger.WriteLine(LOG_IDENT, $"No depth map for {entry.Key}");
+                    App.Logger.WriteException(LOG_IDENT, ex);
+                }
+            });
         }
 
         private static void CopyIfDifferent(string source, string target)

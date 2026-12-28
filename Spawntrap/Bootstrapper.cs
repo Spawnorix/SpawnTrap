@@ -590,6 +590,9 @@ namespace Spawntrap
             if (_launchMode == LaunchMode.Player)
                 Integrations.MultiInstance.EnsureHolder();
 
+            if (_launchMode == LaunchMode.Player && !plain)
+                Integrations.FpsCap.Apply();
+
             try
             {
                 using var process = Process.Start(startInfo)!;
@@ -804,13 +807,30 @@ namespace Spawntrap
 
                 App.Logger.WriteLine(LOG_IDENT, $"Downloading {releaseInfo.TagName}...");
 
-                using (var response = await App.HttpClient.GetAsync(asset.BrowserDownloadUrl))
+                using (var response = await App.HttpClient.GetAsync(asset.BrowserDownloadUrl, HttpCompletionOption.ResponseHeadersRead))
                 {
                     response.EnsureSuccessStatusCode();
 
+                    await using var stream = await response.Content.ReadAsStreamAsync();
                     await using var fileStream = new FileStream(downloadLocation, FileMode.Create, FileAccess.Write);
-                    await response.Content.CopyToAsync(fileStream);
+                    using var stall = new CancellationTokenSource();
+
+                    var buffer = new byte[1 << 16];
+
+                    while (true)
+                    {
+                        stall.CancelAfter(TimeSpan.FromSeconds(30));
+                        int read = await stream.ReadAsync(buffer, stall.Token);
+
+                        if (read == 0)
+                            break;
+
+                        await fileStream.WriteAsync(buffer.AsMemory(0, read));
+                    }
                 }
+
+                UpdateFile.Verify(downloadLocation, asset.Digest);
+                App.Logger.WriteLine(LOG_IDENT, "Update matches GitHub's hash");
 #endif
 
                 App.Logger.WriteLine(LOG_IDENT, $"Starting {version}...");

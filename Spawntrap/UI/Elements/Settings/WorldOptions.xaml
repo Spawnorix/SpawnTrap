@@ -316,6 +316,24 @@
             <Border Style="{StaticResource Group}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Cube24" Style="{StaticResource GroupIcon}" />
+                        <TextBlock Text="3D realism" Style="{StaticResource GroupTitle}" />
+                    </StackPanel>
+                    <TextBlock Text="Past Roblox max. Costs FPS" Style="{StaticResource GroupHint}" />
+                    <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Surface depth" Tag="Bricks and wood stick out">
+                        <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding ReliefLevels, Mode=OneTime}" SelectedItem="{Binding SelectedRelief, Mode=TwoWay}" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Ray-traced light" Tag="Light bounces, corners darken">
+                        <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding TraceLevels, Mode=OneTime}" SelectedItem="{Binding SelectedTrace, Mode=TwoWay}" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Sun shafts" Tag="Light in the air">
+                        <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding AirLevels, Mode=OneTime}" SelectedItem="{Binding SelectedAir, Mode=TwoWay}" />
+                    </HeaderedContentControl>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Group}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="Drop24" Style="{StaticResource GroupIcon}" />
                         <TextBlock Text="Shine" Style="{StaticResource GroupTitle}" />
                     </StackPanel>

@@ -51,7 +51,7 @@ The skies and textures are a separate download, so the app stays small. In Spawn
 
 **Texture packs:** pick one under **Textures**. Ultra Realistic uses real photo scans, Smooth removes all texture so players stand out, and Pixel gives a blocky look. They change Roblox's built-in materials (brick, wood, grass, concrete and so on). Games that only use SmoothPlastic or their own materials won't change much.
 
-**Add your own textures:** click **Add textures** and pick a texture pack .zip, or images named after a material, like rick.png or grass_normal.png. Materials: aluminum, brick, cobblestone, concrete, diamondplate, fabric, glass, granite, grass, ice, marble, metal, pebble, plastic, rust, sand, slate, water, wood, woodplanks. To remove one, pick it and click the bin icon.
+**Add your own textures:** click **Add textures** and pick a texture pack .zip, or images named after a material, like brick.png or grass_normal.png. Materials: aluminum, brick, cobblestone, concrete, diamondplate, fabric, glass, granite, grass, ice, marble, metal, pebble, plastic, rust, sand, slate, water, wood, woodplanks. To remove one, pick it and click the bin icon.
 
 ## Is it allowed?
 

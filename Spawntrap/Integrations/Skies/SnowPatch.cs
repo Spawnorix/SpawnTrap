@@ -7,9 +7,9 @@ namespace Spawntrap.Integrations.Skies
         public static readonly Option[] Levels =
         {
             new(0, "Off", 0f, 0f, 0f, 0f),
-            new(1, "Light", 0.3f, 0.8f, 0.36f, 0.0015f),
-            new(2, "Snow", 0.5f, 0.9f, 0.5f, 0.0025f),
-            new(3, "Heavy", 0.75f, 1f, 0.68f, 0.004f),
+            new(1, "Light", 0.3f, 0.75f, 0.34f, 0.0011f),
+            new(2, "Snow", 0.55f, 0.85f, 0.62f, 0.0021f),
+            new(3, "Heavy", 0.85f, 0.95f, 0.9f, 0.0036f),
         };
 
         public static Option? Current => Levels.FirstOrDefault(x => x.Value == App.Settings.Prop.WorldSnow3D && x.Value > 0);
@@ -19,183 +19,180 @@ namespace Spawntrap.Integrations.Skies
         private const float Reach = 90f;
 
         private static string GroundCall(Option o, RainPatch.Kind kind) => kind == RainPatch.Kind.Surface
-            ? $@"c.rgb = Settle(c.rgb, P, n, d, trueDist, {F(o.Cover)}, 1.0);"
+            ? $@"x = Settle(x, P, n, d, trueDist, {F(o.Cover)}, open);"
             : "";
 
         private static string WeatherCall(Option o, RainPatch.Kind kind) => kind == RainPatch.Kind.Sky
             ? ""
-            : $@"c.rgb = Chill(c.rgb);
-    c.rgb = lerp(c.rgb, SnowAir(d), (1.0 - exp(-trueDist * {F(o.Haze)})) * (valid ? 1.0 : 0.0));";
+            : $@"x = Chill(x);
+    float gust = 1.0 + (0.45 * sin((cam.x + (d.x * trueDist)) * 0.021 + (2.0 * sin(((cam.z + (d.z * trueDist)) * 0.016) + (tick * 0.02)))));
+    x = lerp(x, Cap(SkyLight(d), 0.4) + 0.01, (1.0 - exp(-trueDist * {F(o.Haze)} * gust)) * (valid ? 0.7 : 0.0));";
 
         public static string Key(Option o) =>
-            Source(o, RainPatch.Kind.Surface, true, true) + Source(o, RainPatch.Kind.Surface, true) + Source(o, RainPatch.Kind.Surface, false) + Source(o, RainPatch.Kind.Water, true) + Source(o, RainPatch.Kind.Water, false)
-            + Source(o, RainPatch.Kind.Sky, false) + Source(o, RainPatch.Kind.Glass, false);
+            RainPatch.KeyOf((kind, grid, view, env, linear) => Source(o, kind, grid, view, linear));
 
-        public static string Source(Option o, RainPatch.Kind kind, bool grid, bool view = false) => $@"
-{RainPatch.Shared(grid)}
+        public static string Source(Option o, RainPatch.Kind kind, bool grid, bool view = false, bool linear = false) => $@"
+{RainPatch.Shared(grid, false, linear)}
 
-float3 H3(float3 p)
+float3 Chill(float3 x)
 {{
-    p = frac(p * float3(0.1031, 0.1030, 0.0973));
-    p += dot(p, p.yxz + 33.33);
-    return frac((p.xxy + p.yxx) * p.zyx);
+    float l = dot(x, float3(0.2126, 0.7152, 0.0722));
+    return lerp(l.xxx, x, 0.86) * float3(0.93, 0.98, 1.07);
 }}
 
-float3 SnowAir(float3 d)
+float3 Cap(float3 x, float most)
 {{
-    return saturate((SkyTone(d) * 1.08) + 0.05);
+    float l = dot(x, float3(0.2126, 0.7152, 0.0722));
+    return x * (most / sqrt((most * most) + (l * l)));
 }}
 
-float3 Chill(float3 col)
+float3 Settle(float3 x, float3 P, float3 n, float3 d, float viewDist, float cover, float open)
 {{
-    float l = dot(col, float3(0.2126, 0.7152, 0.0722));
-    return lerp(l.xxx, col, 0.85) * float3(0.96, 0.99, 1.04);
-}}
-
-float3 LightAt(float3 p, float3 n, float2 sky)
-{{
-    float3 toSun = -G[16].xyz;
-    return G[32].rgb + (sky.x * G[33].rgb) + (G[15].rgb * saturate(dot(n, toSun)) * sky.y) + Lamps(p);
-}}
-
-float Drift(float2 xz, float grainFade)
-{{
-    float big = VNoise(xz / 9.0);
-    float mid = VNoise((xz / 3.3) + 3.1);
-    float grain = lerp(VNoise((xz / 1.1) + 7.7), 0.5, grainFade);
-    return (big * 0.55) + (mid * 0.30) + (grain * 0.15);
-}}
-
-float3 Settle(float3 col, float3 P, float3 n, float3 d, float viewDist, float cover, float open)
-{{
-    float up = smoothstep(0.5, 0.9, n.y) * open;
+    float up = smoothstep(0.45, 0.85, n.y) * open * smoothstep(3.0, 6.5, viewDist);
     [branch]
     if (up > 0.0)
     {{
         float2 xz = P.xz;
-        float grainFade = smoothstep(40.0, 120.0, viewDist);
-        float h = Drift(xz, grainFade);
-        float edge = 1.0 - cover;
-        float depth = saturate((h - edge) / 0.22);
-        float lie = smoothstep(0.0, 0.3, depth) * up;
+        float2 wind = float2((xz.x * 0.88) + (xz.y * 0.47), (xz.y * 0.88) - (xz.x * 0.47));
+        float near = 1.0 - smoothstep(35.0, 90.0, viewDist);
+        float3 big = Bump(wind / float2(23.0, 10.0));
+        float3 mid = Bump(float2((wind.x / 6.1) + (big.x * 1.3), wind.y / 2.9) + 3.1);
+        float crest = smoothstep(0.3, 0.7, big.x) * near;
+        float3 rip = Bump(float2((wind.x / 3.6) + (mid.x * 1.1), (wind.y / 0.95) + (big.x * 5.0) + (mid.x * 1.6)));
 
-        float3 above = P + (n * 3.0);
-        float2 sky = float2(1.0, 1.0);
-        float3 snow = sqrt(saturate(LightAt(above, n, sky) * 0.85 * G[20].y));
+        float level = (big.x * 0.55) + (mid.x * 0.3) + ((rip.x - 0.5) * 0.13 * crest);
+        float height = (big.x * 0.5) + (mid.x * 0.36) + (rip.x * 0.14);
+        float2 grade = (big.yz * float2(0.07, 0.16)) + (mid.yz * float2(0.08, 0.17)) + (rip.yz * float2(0.04, 0.15) * crest);
+        grade = float2((grade.x * 0.88) - (grade.y * 0.47), (grade.x * 0.47) + (grade.y * 0.88));
 
+        float close = 1.0 - smoothstep(12.0, 34.0, viewDist);
+        float grit = 0.5;
         [branch]
-        if (viewDist < 20.0 && sky.y > 0.0)
+        if (close > 0.0)
         {{
-            float3 cellp = floor(P * 9.0);
-            float3 tilt = float3(H1(cellp + 17.0), H1(cellp + 23.0), H1(cellp + 41.0)) - 0.5;
-            float3 facet = normalize(n + (tilt * 1.4));
-            float mirror = dot(reflect(d, facet), -G[16].xyz);
-            float glint = smoothstep(0.990, 0.999, mirror) * (1.0 - smoothstep(8.0, 20.0, viewDist));
-            snow += glint * 0.8 * sky.y;
+            float3 fine = Bump((xz * 2.7) + 7.7);
+            float3 dust = Bump((xz * 11.0) + 1.9);
+            level += (((fine.x - 0.5) * 0.12) + ((dust.x - 0.5) * 0.05)) * close;
+            grade += ((fine.yz * 0.07) + (dust.yz * 0.035)) * close;
+            grit = lerp(0.5, dust.x, close);
         }}
 
-        float e = 0.3;
-        float hx = Drift(xz + float2(e, 0.0), grainFade);
-        float hz = Drift(xz + float2(0.0, e), grainFade);
-        float steep = 1.6 + (2.0 * depth);
-        float3 slope = normalize(float3(-(hx - h) / e * steep, 1.0, -(hz - h) / e * steep));
-        float3 toSun = -G[16].xyz;
-        toSun = toSun.y > 0.05 ? toSun : float3(0.0, 1.0, 0.0);
-        float shade = 0.78 + (0.30 * (saturate(dot(slope, toSun)) - saturate(toSun.y)));
-        shade *= 0.82 + (0.18 * smoothstep(0.0, 0.7, depth));
-        snow *= shade;
+        float depth = level + 0.075 - (1.0 - cover);
+        float pack = smoothstep(0.0, 0.22, depth);
+        float veil = saturate((depth + 0.24) * 2.4) * (0.35 + (0.5 * grit));
+        float lie = lerp(veil, 1.0, pack) * up;
 
-        col = lerp(col, snow, lie * 0.97);
+        float3 bent = normalize(n + (float3(-grade.x, 0.0, -grade.y) * (1.4 + (0.8 * pack))));
+        float3 above = P + (n * 3.0);
+        float2 sky = max(Skylight(above), Skylight(above + float3(0.0, 4.0, 0.0)));
+        float3 toSun = -G[16].xyz;
+        float3 key = normalize(float3(toSun.x, max(toSun.y, 0.35), toSun.z) + float3(0.02, 0.0, 0.01));
+        float relief = max(1.0 + (dot(bent.xz - n.xz, key.xz) * 1.15), 0.35);
+        float hollow = lerp(0.74, 1.0, smoothstep(0.25, 0.6, height));
+        float shade = saturate(((1.0 - hollow) * 1.6) + ((1.0 - relief) * 0.9));
+        float sunlit = saturate((dot(bent, toSun) * 0.9) + 0.1) * lerp(0.15, 1.0, sky.y);
+
+        float3 light = G[32].rgb + (sky.x * G[33].rgb) + (G[15].rgb * sunlit) + (Lamps(above) * 0.6);
+        light = lerp(light, dot(light, float3(0.2126, 0.7152, 0.0722)).xxx, 0.55);
+        float3 snow = Cap(light * Exposure(), 0.6);
+        snow *= lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.92, 1.10), shade) * hollow * relief * (1.0 - (0.07 * (1.0 - grit)));
+
+        float worn = smoothstep(0.6, 0.78, (Bump((xz / 8.3) + 41.0).x * 0.7) + (mid.x * 0.3)) * (1.0 - (0.5 * crest));
+        snow *= lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.85, 0.90), worn * 0.45);
+
+        float spark = 1.0 - smoothstep(12.0, 28.0, viewDist);
+        [branch]
+        if (spark > 0.0 && sky.y > 0.1)
+        {{
+            float3 g = H3(floor(P * 14.0) + 17.0);
+            float3 facet = normalize(bent + ((g - 0.5) * 1.5));
+            float glint = smoothstep(0.985, 0.999, dot(reflect(d, facet), toSun));
+            snow += min(glint * G[15].rgb * Exposure() * spark * sky.y * pack, 0.6);
+        }}
+
+        x = lerp(x, snow, lie * 0.97);
     }}
-    return col;
+    return x;
 }}
 
-float Flakes(float3 o, float3 d, float dist, float cell, int steps, float seed, float tick, float pixA, float chance, float size, float3 sun, inout float3 lit)
+void Flakes(float3 o, float3 d, float dist, float gap, int planes, float cell, float size, float seed, float tick, float pixA, float chance, float3 sun, inout float keep, inout float3 lit)
 {{
-    float2 ro = o.xz;
-    float2 rd = d.xz;
-    rd = float2(abs(rd.x) < 1e-5 ? 1e-5 : rd.x, abs(rd.y) < 1e-5 ? 1e-5 : rd.y);
-    float2 at = floor(ro / cell);
-    float2 st = sign(rd);
-    float2 tDelta = abs(cell / rd);
-    float2 tMax = (((at + max(st, 0.0)) * cell) - ro) / rd;
-    float hd2 = dot(rd, rd);
-    float gap = cell * 0.9;
-    float keep = 1.0;
-    float reach = dist + cell;
+    float3 a = abs(d);
+    bool high = a.y > max(a.x, a.z);
+    bool side = a.x > a.z;
+    float3 oh = high ? o.yxz : (side ? o.xzy : o.zxy);
+    float3 dh = high ? d.yxz : (side ? d.xzy : d.zxy);
+    float inv = 1.0 / dh.x;
+    float way = inv > 0.0 ? 1.0 : -1.0;
+    float k = floor(oh.x / gap) + (inv > 0.0 ? 1.0 : 0.0);
+    float tag = seed + (high ? 90.0 : (side ? 50.0 : 0.0));
+    float fall = high ? 0.0 : 1.0;
 
     [loop]
-    for (int i = 0; i < steps; i++)
+    for (int i = 0; i < planes; i++)
     {{
-        float2 centre = (at + 0.5) * cell;
-        float t = dot(centre - ro, rd) / hd2;
+        float away = abs((k * gap) - oh.x);
+        float t = ((k * gap) - oh.x) * inv;
+        if (t > dist)
+            break;
+
+        float2 p = (oh.yz + (dh.yz * t)) / cell;
+        float2 spot = floor(p);
+        float3 h = H3(float3(spot + (k * float2(3.7, 1.9)), tag + (k * 0.31)));
 
         [branch]
-        if (t > 0.3 && t < reach)
+        if (h.z < chance && t > 0.9)
         {{
-            float y = (o.y + (d.y * t)) / gap;
-            float slot0 = floor(y);
-            float slot1 = slot0 + (frac(y) < 0.5 ? -1.0 : 1.0);
+            float beat = (tick * (0.75 + (0.35 * h.x))) + (h.y * 9.0);
+            float turn = floor(beat);
+            float age = beat - turn;
+            float3 g = H3(float3(spot + (turn * 2.3), tag + (k * 0.77) + 7.0));
+            float3 r = H3(float3(spot.yx + (turn * 1.7), tag + (k * 0.53) + 29.0));
 
-            [unroll]
-            for (int k = 0; k < 2; k++)
+            float2 at = high ? float2(0.36, 0.36) + (0.28 * g.xy) : float2(0.3 + (0.4 * g.x), 0.12 + (0.3 * g.y));
+            float tail = fall * cell * (0.22 + (0.2 * r.y));
+
+            float2 v = (p - spot - at) * cell;
+            v.x -= v.y * 0.16 * fall;
+            float back = clamp(v.y, 0.0, tail);
+            v.y -= back;
+            float trail = 1.0 - (0.85 * (back / max(tail, 1e-3)));
+            float2 along = v - (dh.yz * dot(v, dh.yz));
+            float gone = dot(v, dh.yz) * dh.x;
+            float hd2 = dot(along, along) + (gone * gone);
+
+            float flake = size * (0.45 + (1.15 * r.z * r.z));
+            float blur = saturate((3.2 - t) * 0.45);
+            float wide = max(flake * (1.0 + (1.1 * blur)), t * pixA * 0.8);
+
+            [branch]
+            if (hd2 < wide * wide)
             {{
-                float slot = k == 0 ? slot0 : slot1;
-                float3 id = float3(at, slot + (seed * 31.0));
-                float beat = (tick * 0.35) + H1(id + 0.37);
-                id.z += floor(beat) * 11.3;
+                float2 turnd;
+                sincos(r.y * 6.28, turnd.x, turnd.y);
+                float2 e = float2(dot(v, turnd), (v.x * turnd.y) - (v.y * turnd.x));
+                float sharp = saturate((flake / (t * pixA)) - 1.5);
+                float shape = lerp(1.0, 0.62 + (0.38 * abs(turnd.x)), sharp);
+                float lump = 1.0 + (0.22 * sharp * sin((e.x * 3.1 / flake) + (r.x * 6.0)) * sin((e.y * 3.7 / flake) + (r.y * 6.0)));
+                float rr = sqrt(max(hd2, dot(e, e * float2(1.0, 1.0 / (shape * shape))) * step(0.01, sharp))) / (wide * lump);
+                float soft = lerp(0.45, 0.05, blur) * saturate(sharp + 0.3);
+                float ratio = saturate(flake / wide);
+                float life = saturate(age * 6.0) * saturate((1.0 - age) * 1.8);
+                float w = (1.0 - smoothstep(soft, 1.0, rr)) * ratio * ratio * life * trail * trail * saturate(((float)planes) - (away / gap)) * saturate((t - 0.9) * 0.9);
 
                 [branch]
-                if (H1(id + 9.9) < chance)
+                if (w > 0.002)
                 {{
-                    float3 h = H3(id + 2.2);
-                    float3 home = float3((at.x + 0.2 + (0.6 * h.x)) * cell, (slot + 0.2 + (0.6 * h.y)) * gap, (at.y + 0.2 + (0.6 * h.z)) * cell);
-
-                    float sway = cell * 0.14;
-                    float th = dot(home - o, d);
-                    float bound = (sway * 1.1) + (2.5 * max(1.85 * size, max(th, 0.0) * pixA * 0.7));
-                    [branch]
-                    if (length(o + (d * th) - home) < bound)
-                    {{
-                        float age = frac(beat);
-                        float life = smoothstep(0.0, 0.2, age) * (1.0 - smoothstep(0.7, 1.0, age));
-
-                        float3 g = H3(id + 8.1);
-                        float swing = (tick * (0.45 + (0.35 * g.x))) + (g.y * 6.2831853);
-                        float heading = g.x * 6.2831853;
-                        float side = sin(swing);
-                        float3 q = home + float3(cos(heading) * side * sway, -cos(swing * 2.0) * sway * 0.3, sin(heading) * side * sway);
-
-                        float tq = dot(q - o, d);
-                        float big = g.z;
-                        float r = (0.45 + (1.4 * big * big * big)) * size;
-                        float width = max(r, tq * pixA * 0.7);
-                        float blur = 1.0 - smoothstep(0.6, 2.5, tq);
-                        float soft = width * (1.0 + (1.5 * blur));
-                        float hd = length(o + (d * tq) - q);
-                        float w = smoothstep(soft, soft * 0.35 * (1.0 - blur), hd) * (r / width) * (r / width) * (width / soft) * life * step(0.3, tq) * step(tq, dist);
-
-                        [branch]
-                        if (w > 0.0005)
-                        {{
-                            float2 sky = Skylight(q);
-                            w *= Shelter(sky.x);
-                            keep *= 1.0 - w;
-                            lit += w * (Lamps(q) + (sun * sky.y));
-                        }}
-                    }}
+                    float2 sky = Skylight(o + (d * t));
+                    w *= Shelter(sky.x);
+                    keep *= 1.0 - w;
+                    lit += w * (Lamps(o + (d * t)) + (sun * sky.y));
                 }}
             }}
         }}
 
-        if (min(tMax.x, tMax.y) > reach)
-            break;
-
-        if (tMax.x < tMax.y) {{ tMax.x += tDelta.x; at.x += st.x; }}
-        else {{ tMax.y += tDelta.y; at.y += st.y; }}
+        k += way;
     }}
-
-    return keep;
 }}
 
 float4 main({RainPatch.MainArgs(kind, grid, view)}) : SV_Target
@@ -203,37 +200,40 @@ float4 main({RainPatch.MainArgs(kind, grid, view)}) : SV_Target
     {RainPatch.Reconstruct(kind, Reach, grid, view)}
 
     float tick = Pace(G[19].w) * 60.0;
+    float3 x = ToLight(c.rgb);
     {RainPatch.SurfaceCall(kind)}
     {GroundCall(o, kind)}
     {WeatherCall(o, kind)}
 
     float3 view = d;
     float3 toSun = -G[16].xyz;
-    float3 sun = G[15].rgb * ((pow(saturate(dot(view, toSun)), 6.0) * 0.8) + 0.35) * saturate((toSun.y * 5.0) + 0.2);
+    float glare = saturate(dot(view, toSun));
+    glare *= glare * glare;
+    float3 sun = G[15].rgb * ((glare * glare * 0.8) + 0.35) * saturate((toSun.y * 5.0) + 0.2);
     float pixA = 2.0 * G[50].y / max(length(G[1].xyz), 1e-4);
     float chance = {F(o.Chance)};
 
     float3 lit = float3(0.0, 0.0, 0.0);
-    float keep = Flakes(cam, d, dist, 1.5, 6, 1.0, tick, pixA, chance, 0.045, sun, lit);
-    keep *= Flakes(cam, d, dist, 4.0, 6, 2.0, tick * 0.9, pixA, chance, 0.06, sun, lit);
-    keep *= Flakes(cam, d, dist, 9.0, 4, 3.0, tick * 0.8, pixA, chance, 0.08, sun, lit);
+    float keep = 1.0;
+    Flakes(cam, d, dist, 1.5, 4, 0.75, 0.024, 1.0, tick, pixA, chance, sun, keep, lit);
+    Flakes(cam, d, dist, 4.0, 5, 1.05, 0.034, 2.0, tick * 0.95, pixA, chance, sun, keep, lit);
+    Flakes(cam, d, dist, 13.0, 4, 1.9, 0.06, 3.0, tick * 0.9, pixA, chance, sun, keep, lit);
 
     float flakes = 1.0 - keep;
-    float3 glow = (lit / max(flakes, 1e-3)) * 0.8;
-    float3 tint = saturate(sqrt(saturate(((SkyLinear(view) * 1.7) + glow) * G[20].y)) + 0.08);
-    c.rgb = lerp(c.rgb, tint, saturate(flakes * {F(o.Bright)} * 1.4));
+    [branch]
+    if (flakes > 0.0)
+    {{
+        float3 glow = (lit / max(flakes, 1e-3)) * 0.8 * Exposure();
+        float3 tint = (SkyLight(float3(view.x, abs(view.y) + 0.2, view.z)) * 1.5) + glow + 0.03;
+        tint = Cap(tint, 0.9);
+        x = lerp(x, tint, saturate(flakes * {F(o.Bright)}));
+    }}
 
+    c.rgb = ToHost(x);
     return c;
 }}";
 
-        public static byte[] Apply(byte[] pack, Option option, out int changed)
-        {
-            byte[] result = ColorGrade.GraftAll(pack, new[] { Source(option, RainPatch.Kind.Surface, true, true), Source(option, RainPatch.Kind.Surface, true), Source(option, RainPatch.Kind.Surface, false) }, RainPatch.IsSurface, out int surfaces);
-            result = ColorGrade.GraftAll(result, new[] { Source(option, RainPatch.Kind.Water, true), Source(option, RainPatch.Kind.Water, false) }, RainPatch.IsWater, out int water);
-            result = ColorGrade.GraftAll(result, Source(option, RainPatch.Kind.Sky, false), RainPatch.IsSky, out int skies);
-            result = ColorGrade.GraftAll(result, Source(option, RainPatch.Kind.Glass, false), RainPatch.IsGlass, out int glass);
-            changed = surfaces + water + skies + glass;
-            return result;
-        }
+        public static byte[] Apply(byte[] pack, Option option, out int changed) =>
+            RainPatch.ApplyAll(pack, (kind, grid, view, env, linear) => Source(option, kind, grid, view, linear), out changed);
     }
 }

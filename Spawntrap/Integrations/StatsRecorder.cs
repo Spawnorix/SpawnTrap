@@ -49,7 +49,15 @@ namespace Spawntrap.Integrations
 
             string? name = activity.UniverseDetails?.Data?.Name;
 
-            Save(record, name);
+            try
+            {
+                Save(record, name);
+            }
+            catch (Exception ex)
+            {
+                App.Logger.WriteLine(LOG_IDENT, "Couldn't record this session");
+                App.Logger.WriteException(LOG_IDENT, ex);
+            }
 
             if (name is null)
                 _ = ResolveNameAsync(activity.UniverseId);
@@ -61,7 +69,7 @@ namespace Spawntrap.Integrations
             {
                 using var ipl = new InterProcessLock("Stats", TimeSpan.FromSeconds(5));
 
-                var stats = Load();
+                var stats = LoadForUpdate();
 
                 stats.Sessions.Add(record);
 
@@ -87,7 +95,7 @@ namespace Spawntrap.Integrations
                 lock (_fileLock)
                 {
                     using var ipl = new InterProcessLock("Stats", TimeSpan.FromSeconds(5));
-                    var stats = Load();
+                    var stats = LoadForUpdate();
                     stats.GameNames[universeId] = name;
                     Write(stats);
                 }
@@ -100,27 +108,70 @@ namespace Spawntrap.Integrations
 
         public static string FileLocation => Path.Combine(Paths.Base, "Stats.json");
 
+        private static string BackupLocation => FileLocation + ".bak";
+
         public static SessionStats Load()
         {
             try
             {
-                if (File.Exists(FileLocation))
-                    return JsonSerializer.Deserialize<SessionStats>(File.ReadAllText(FileLocation)) ?? new();
+                return Read(FileLocation) ?? Read(BackupLocation) ?? new();
             }
             catch (Exception ex)
             {
-                App.Logger.WriteLine(LOG_IDENT, "Stats.json was unreadable, starting fresh");
                 App.Logger.WriteException(LOG_IDENT, ex);
+                return new();
+            }
+        }
+
+        private static SessionStats LoadForUpdate()
+        {
+            if (Read(FileLocation) is SessionStats stats)
+                return stats;
+
+            if (File.Exists(FileLocation))
+                File.Move(FileLocation, FileLocation + ".damaged", true);
+
+            if (Read(BackupLocation) is SessionStats backup)
+            {
+                App.Logger.WriteLine(LOG_IDENT, "Restored stats from the backup");
+                return backup;
             }
 
             return new();
+        }
+
+        private static SessionStats? Read(string path)
+        {
+            if (!File.Exists(path))
+                return null;
+
+            try
+            {
+                return JsonSerializer.Deserialize<SessionStats>(File.ReadAllText(path));
+            }
+            catch (JsonException ex)
+            {
+                App.Logger.WriteLine(LOG_IDENT, $"{Path.GetFileName(path)} is damaged: {ex.Message}");
+                return null;
+            }
         }
 
         private static void Write(SessionStats stats)
         {
             try
             {
-                File.WriteAllText(FileLocation, JsonSerializer.Serialize(stats, new JsonSerializerOptions { WriteIndented = true }));
+                string temp = FileLocation + ".tmp";
+
+                using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    JsonSerializer.Serialize(stream, stats, new JsonSerializerOptions { WriteIndented = true });
+                    stream.Flush(true);
+                }
+
+                if (File.Exists(FileLocation))
+                    File.Replace(temp, FileLocation, BackupLocation);
+                else
+                    File.Move(temp, FileLocation);
             }
             catch (Exception ex)
             {
@@ -134,6 +185,9 @@ namespace Spawntrap.Integrations
             {
                 using var ipl = new InterProcessLock("Stats", TimeSpan.FromSeconds(5));
                 Write(new SessionStats());
+
+                try { File.Delete(BackupLocation); }
+                catch (Exception ex) { App.Logger.WriteException(LOG_IDENT, ex); }
             }
         }
     }

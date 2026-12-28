@@ -28,10 +28,8 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
     float hi = max(x.r, max(x.g, x.b));
     float s = hi > 0 ? (hi - min(x.r, min(x.g, x.b))) / hi : 0;
 
-    // strong colors are pulled back more than dull ones
     x = lerp(l.xxx, x, lerp(1, {F(o.Saturation)}, saturate(s * 1.5)));
 
-    // yellow-green (green and red both well above blue) -> olive: less red, a touch less green
     float yellowGreen = saturate((min(x.r, x.g) - x.b) / max(hi, 1e-4) * 2) * saturate((x.g - x.r * 0.6) / max(hi, 1e-4) * 3);
     x *= lerp(float3(1, 1, 1), float3(0.86, 0.95, 1.0), yellowGreen * {F(o.Olive)});
 

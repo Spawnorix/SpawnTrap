@@ -12,6 +12,8 @@ namespace Spawntrap.Integrations.Skies
             new(1, "Low", 0.65f),
             new(2, "Medium", 0.4f),
             new(3, "High", 0.2f),
+            new(OilPatch.GlossValue, "Oiled", 0.2f),
+            new(MirrorPatch.GlossValue, "Realistic", 0.2f),
         };
 
         public static readonly Level[] ReflectionLevels =

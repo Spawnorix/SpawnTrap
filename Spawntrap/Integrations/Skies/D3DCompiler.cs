@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
 namespace Spawntrap.Integrations.Skies
@@ -37,7 +38,15 @@ namespace Spawntrap.Integrations.Skies
             return data;
         }
 
-        public static byte[] Compile(string source, string target)
+        private static readonly ConcurrentDictionary<(string, string), byte[]> _compiled = new();
+
+        public static void Warm(IEnumerable<string> sources) =>
+            Parallel.ForEach(sources.Distinct(), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, x => Compile(x, "ps_5_0"));
+
+        public static byte[] Compile(string source, string target) =>
+            (byte[])_compiled.GetOrAdd((source, target), key => CompileNew(key.Item1, key.Item2)).Clone();
+
+        private static byte[] CompileNew(string source, string target)
         {
             byte[] src = Encoding.ASCII.GetBytes(source);
             int hr = D3DCompile(src, (IntPtr)src.Length, "sky", IntPtr.Zero, IntPtr.Zero, "main", target, 0, 0, out IntPtr code, out IntPtr errors);

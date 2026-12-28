@@ -36,7 +36,9 @@ namespace Spawntrap.Models.Persistable
         public bool WorldRealParticles { get; set; } = false;
         public string? Crosshair { get; set; } = null;
         public string CrosshairColor { get; set; } = "White";
-        public int CrosshairSize { get; set; } = 32;        public bool RecordSessionStats { get; set; } = true;
+        public int CrosshairSize { get; set; } = 32;
+        public int FpsCap { get; set; } = 0;
+        public bool RecordSessionStats { get; set; } = true;
         public PerformancePreset PerformancePreset { get; set; } = PerformancePreset.None;
         public Integrations.RobloxPriority RobloxPriority { get; set; } = Integrations.RobloxPriority.Normal;
         public bool RobloxNoThrottle { get; set; } = false;
@@ -71,6 +73,9 @@ namespace Spawntrap.Models.Persistable
         public string? WorldSkyGif { get; set; } = null;
         public int WorldTerrain { get; set; } = 0;
         public int WorldWet { get; set; } = 0;
+        public int WorldRelief { get; set; } = 0;
+        public int WorldTrace { get; set; } = 0;
+        public int WorldAir { get; set; } = 0;
         public int WorldAO { get; set; } = 0;
         public int WorldGrass { get; set; } = 0;
         public bool WorldSunMoon { get; set; } = false;
