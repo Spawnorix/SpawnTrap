@@ -7,8 +7,8 @@ namespace Spawntrap.Integrations.Skies
         public static readonly Option[] Levels =
         {
             new(0, "Off", 0, 0f, 0f),
-            new(1, "Light", 3, 0.0016f, 1.2f),
-            new(2, "Full", 5, 0.003f, 1.4f),
+            new(1, "Light", 3, 0.0016f, 0.35f),
+            new(2, "Full", 5, 0.003f, 0.45f),
         };
 
         public static Option? Current => Levels.FirstOrDefault(x => x.Value == App.Settings.Prop.WorldAir && x.Value > 0);
@@ -50,13 +50,13 @@ float4 main({RainPatch.MainArgs(kind, grid, view)}) : SV_Target
         bool outside;
         float3 g = GridSpot(q, outside);
         rays += outside ? 0.5 : LightGridSkylightTexture.SampleLevel(LightGridSkylightSampler, g, 0.0).y;
-        glow += Lamps(q);
+        glow += Glow(q);
     }}
-    air = ((sun * rays) + (glow * {F(o.Lamps)})) * {F(1f / o.Steps)};" : "    air = sun * 0.5;")}
+    air = ((sun * rays * Exposure()) + (glow * {F(o.Lamps)})) * {F(1f / o.Steps)};" : "    air = sun * 0.5 * Exposure();")}
 
     float thick = 1.0 - exp(-dist * {F(o.Density)});
     float3 x = ToLight(c.rgb);
-    x = (x * (1.0 - (thick * 0.08))) + min(air * thick * Exposure(), 0.6);
+    x = (x * (1.0 - (thick * 0.08))) + min(air * thick, 0.35);
     c.rgb = valid ? ToHost(x) : c.rgb;
     return c;
 }}";

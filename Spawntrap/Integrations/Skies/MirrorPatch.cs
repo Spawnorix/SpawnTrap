@@ -36,22 +36,25 @@ float3 Mirror(float3 x, float3 P, float3 n, float3 d)
     float clear = 1.0;
     float3 lamps = float3(0.0, 0.0, 0.0);
     float3 walls = float3(0.0, 0.0, 0.0);
+    float3 lit = float3(0.0, 0.0, 0.0);
+    float3 around = Glow(start);
     float reach = 4.0;
     [loop]
     for (int i = 0; i < 5; i++)
     {{
         float3 q = start + (refl * reach);
         float2 sky = Skylight(q);
-        float3 lamp = Lamps(q);
+        float3 lamp = Glow(q);
         float through = lerp(smoothstep(0.02, 0.45, sky.x), 1.0, (float)i * 0.05);
-        lamps += lamp * clear * 0.34;
-        walls += ((G[15].rgb * sky.y * 0.1) + (SkyLinear(n) * sky.x * 0.12) + (lamp * 0.12)) * clear * (1.0 - through);
+        lamps += max(lamp - around, 0.0) * clear * 0.5;
+        walls += ((G[15].rgb * sky.y * 0.1) + (SkyLinear(n) * sky.x * 0.12)) * clear * (1.0 - through);
+        lit += lamp * clear * (1.0 - through) * 0.12;
         clear *= through;
         reach *= 1.75;
     }}
 
     float spread = length(fwidth(refl));
-    float3 seen = (Env(refl, clamp(0.5 + (spread * 6.0), 0.5, 4.0)) * clear) + (walls * Exposure());
+    float3 seen = (Env(refl, clamp(0.5 + (spread * 6.0), 0.5, 4.0)) * clear) + (walls * Exposure()) + lit;
 
     float sunny = smoothstep(0.5, 0.95, Skylight(P + (n * 3.0)).y);
     float toSun = saturate(dot(refl, -G[16].xyz));
@@ -61,7 +64,7 @@ float3 Mirror(float3 x, float3 P, float3 n, float3 d)
     float l = dot(x, float3(0.2126, 0.7152, 0.0722));
     x = max(lerp(l.xxx, x, 1.12), 0.0) * lerp(0.84, 1.0, smoothstep(0.0, 0.6, l));
     x = lerp(x, seen, film);
-    x += min(lamps * (film + 0.03) * Exposure(), 1.2);
+    x += min(lamps * (film + 0.03), 0.5);
     x += min(G[15].rgb * glint * sunny * (film + 0.06) * Exposure(), 1.5);
     return x;
 }}

@@ -130,6 +130,12 @@ float3 ToHost(float3 x) {{ return {(linear ? "x / Exposure()" : "sqrt(saturate(x
 
 {GridFunctions(grid)}
 
+float3 Glow(float3 p)
+{{
+    float3 l = max(Lamps(p) * Exposure(), 0.0);
+    return l / (1.0 + max(l.r, max(l.g, l.b)));
+}}
+
 float Shelter(float sky) {{ return smoothstep(0.1, 0.35, sky); }}
 
 float GroundOpen(float3 P, float3 n)

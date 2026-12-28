@@ -73,12 +73,12 @@ float4 main({RainPatch.MainArgs(RainPatch.Kind.Surface, true, view)}) : SV_Targe
         }}
         open *= {F(1f / o.Rays)};
         warm *= {F(1f / o.Rays)};
-        glow = {(o.Far ? "(Lamps(P + (n * 5.0)) * 0.6) + (Lamps(P + (n * 12.0)) * 0.4)" : "Lamps(P + (n * 6.0))")};
+        glow = {(o.Far ? "(Glow(P + (n * 5.0)) * 0.6) + (Glow(P + (n * 12.0)) * 0.4)" : "Glow(P + (n * 6.0))")};
 
         float direct = Skylight(P + (n * 3.0)).y * saturate(dot(n, -G[16].xyz) * 4.0);
         float3 light = lerp(0.62, 1.06, smoothstep(0.05, 0.75, open)).xxx;
         light += G[15].rgb * warm * (1.0 - direct) * 0.45;
-        light += min(glow * 0.55, 0.8);
+        light += glow * 0.25;
         light = lerp(light, 1.0, direct * 0.7);
         x *= lerp(1.0, light, fade * {F(o.Strength)});
         c.rgb = ToHost(x);
