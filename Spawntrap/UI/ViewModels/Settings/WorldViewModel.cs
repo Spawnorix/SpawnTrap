@@ -409,6 +409,18 @@ namespace Spawntrap.UI.ViewModels.Settings
             }
         }
 
+        public List<Integrations.Skies.MaterialPatch.Option> MaterialLevels { get; } = Integrations.Skies.MaterialPatch.Levels.ToList();
+
+        public Integrations.Skies.MaterialPatch.Option SelectedMaterials
+        {
+            get => MaterialLevels.FirstOrDefault(x => x.Value == S.WorldMaterials) ?? MaterialLevels[0];
+            set
+            {
+                S.WorldMaterials = value?.Value ?? 0;
+                PrepareSky();
+            }
+        }
+
         public List<Integrations.Skies.TracePatch.Option> TraceLevels { get; } = Integrations.Skies.TracePatch.Levels.ToList();
 
         public Integrations.Skies.TracePatch.Option SelectedTrace
@@ -515,6 +527,25 @@ namespace Spawntrap.UI.ViewModels.Settings
             set => S.WorldRealParticles = value;
         }
 
+        public bool SmoothBody
+        {
+            get => RiskyMods && S.WorldSmoothBody;
+            set => S.WorldSmoothBody = value;
+        }
+
+        public bool RiskyMods => App.Settings.Prop.RiskyMods;
+
+        public string SmoothBodyWarning => RiskyMods
+            ? "Against Roblox rules. Could get you banned."
+            : "Locked. Could get you banned. Unlock with Risky mods in the Spawntrap tab.";
+
+        public void RefreshLock()
+        {
+            OnPropertyChanged(nameof(RiskyMods));
+            OnPropertyChanged(nameof(SmoothBody));
+            OnPropertyChanged(nameof(SmoothBodyWarning));
+        }
+
         public bool SmoothSky
         {
             get => S.WorldSmoothSky;
@@ -611,8 +642,8 @@ namespace Spawntrap.UI.ViewModels.Settings
 
         private void RefreshAll()
         {
-            foreach (string name in new[] { nameof(WaterDetail), nameof(RealParticles), nameof(SelectedGrass), nameof(SelectedAO), nameof(SelectedTerrain), nameof(RealSunMoon), nameof(SelectedShadows), nameof(SelectedWater), nameof(SelectedTone), nameof(SelectedSharpen), nameof(SelectedChroma), nameof(SelectedGrain),
-                nameof(SelectedColor), nameof(SelectedGloss), nameof(SelectedReflections), nameof(SelectedSkyReflection), nameof(SelectedFog), nameof(SelectedBloom), nameof(SelectedBlur), nameof(SelectedColorCorrection), nameof(SelectedRays), nameof(SelectedGlow), nameof(SelectedEffect), nameof(GifVisibility), nameof(ReplaceGameSkies), nameof(SmoothSky), nameof(SelectedRain), nameof(SelectedSnow), nameof(SelectedWet), nameof(SelectedRelief), nameof(SelectedTrace), nameof(SelectedAir), nameof(Lightning), nameof(Drunk) })
+            foreach (string name in new[] { nameof(WaterDetail), nameof(RealParticles), nameof(SmoothBody), nameof(SelectedGrass), nameof(SelectedAO), nameof(SelectedTerrain), nameof(RealSunMoon), nameof(SelectedShadows), nameof(SelectedWater), nameof(SelectedTone), nameof(SelectedSharpen), nameof(SelectedChroma), nameof(SelectedGrain),
+                nameof(SelectedColor), nameof(SelectedGloss), nameof(SelectedReflections), nameof(SelectedSkyReflection), nameof(SelectedFog), nameof(SelectedBloom), nameof(SelectedBlur), nameof(SelectedColorCorrection), nameof(SelectedRays), nameof(SelectedGlow), nameof(SelectedEffect), nameof(GifVisibility), nameof(ReplaceGameSkies), nameof(SmoothSky), nameof(SelectedRain), nameof(SelectedSnow), nameof(SelectedWet), nameof(SelectedRelief), nameof(SelectedMaterials), nameof(SelectedTrace), nameof(SelectedAir), nameof(Lightning), nameof(Drunk) })
                 OnPropertyChanged(name);
 
             PrepareSky();
@@ -640,6 +671,7 @@ namespace Spawntrap.UI.ViewModels.Settings
             s.WorldDrunk = false;
             s.WorldWet = 0;
             s.WorldRelief = 0;
+            s.WorldMaterials = 0;
             s.WorldTrace = 0;
             s.WorldAir = 0;
             s.WorldLightning = false;
@@ -651,6 +683,7 @@ namespace Spawntrap.UI.ViewModels.Settings
             s.WorldSunMoon = false;
             s.WorldWaterDetail = false;
             s.WorldRealParticles = false;
+            s.WorldSmoothBody = false;
         }
 
         private static void ApplyCinematicPreset(Models.Persistable.Settings s)
@@ -661,7 +694,7 @@ namespace Spawntrap.UI.ViewModels.Settings
             s.WorldGrain = 2;
             s.WorldBloom = 3;
             s.WorldSunRays = 3;
-            s.WorldShadows = 2;
+            s.WorldShadows = 5;
             s.WorldAO = 2;
             s.WorldFog = 0;
         }
@@ -728,7 +761,7 @@ namespace Spawntrap.UI.ViewModels.Settings
             s.WorldDrunk = false;
             s.WorldLightning = false;
             s.WorldReplaceGameSkies = false;
-            s.WorldShadows = 1;
+            s.WorldShadows = 4;
             s.WorldWater = 1;
             s.WorldAO = 1;
             s.WorldTerrain = 1;
@@ -738,6 +771,7 @@ namespace Spawntrap.UI.ViewModels.Settings
             s.WorldRealParticles = WorldPacks.HasRealParticles;
             s.WorldWet = 0;
             s.WorldRelief = 1;
+            s.WorldMaterials = 2;
             s.WorldTrace = 1;
             s.WorldAir = 1;
         }
@@ -766,7 +800,7 @@ namespace Spawntrap.UI.ViewModels.Settings
             if (_target is not null)
                 return;
 
-            if ((String.IsNullOrEmpty(S.WorldSky) && String.IsNullOrEmpty(S.WorldSkyEffect) && S.WorldGloss == 0 && S.WorldReflections == 0 && S.WorldColor is null && !Integrations.Skies.PostProcess.Current.Any && S.WorldSkyReflectionMode == 0 && S.WorldFog == 0 && S.WorldShadows == 0 && S.WorldWater == 0 && S.WorldTerrain == 0 && S.WorldWet == 0 && S.WorldRelief == 0 && S.WorldTrace == 0 && S.WorldAir == 0 && S.WorldRain3D == 0 && S.WorldSnow3D == 0 && !S.WorldDrunk && S.WorldAO == 0 && S.WorldGrass == 0) || Busy)
+            if ((String.IsNullOrEmpty(S.WorldSky) && String.IsNullOrEmpty(S.WorldSkyEffect) && S.WorldGloss == 0 && S.WorldReflections == 0 && S.WorldColor is null && !Integrations.Skies.PostProcess.Current.Any && S.WorldSkyReflectionMode == 0 && S.WorldFog == 0 && S.WorldShadows == 0 && S.WorldWater == 0 && S.WorldTerrain == 0 && S.WorldWet == 0 && S.WorldRelief == 0 && S.WorldMaterials == 0 && S.WorldTrace == 0 && S.WorldAir == 0 && S.WorldRain3D == 0 && S.WorldSnow3D == 0 && !S.WorldDrunk && S.WorldAO == 0 && S.WorldGrass == 0) || Busy)
                 return;
 
             string? versionDirectory = Integrations.Skies.AnimatedSky.CurrentVersionDirectory;

@@ -42,7 +42,7 @@ float4 main({RainPatch.MainArgs(RainPatch.Kind.Surface, true, view)}) : SV_Targe
     n = gFromView > 0.5 && gFromGrid > 0.5 && raised > 3.0 && raised < 8.0 ? lift / raised : n;" : @"
     [flatten] if (gFromGrid > 0.5)
     {
-        n = dot(normalize(V - (n * 6.0)), gRay) >= dot(normalize(V + (n * 6.0)), gRay) ? n : -n;
+        n = abs(dot(n, V)) > 6.0 || dot(normalize(V - (n * 6.0)), gRay) >= dot(normalize(V + (n * 6.0)), gRay) ? n : -n;
         V -= n * 6.0;
     }")}
     valid = valid && gFromGrid > 0.5 && n.x == n.x && n.y == n.y && n.z == n.z;

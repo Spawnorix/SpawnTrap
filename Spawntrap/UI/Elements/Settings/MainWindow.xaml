@@ -16,7 +16,7 @@
              MinWidth="1040"
              MinHeight="600"
              Width="1100"
-             Height="680"
+             Height="740"
              Background="{DynamicResource SpawnBaseBrush}"
              ExtendsContentIntoTitleBar="True"
              WindowBackdropType="None"

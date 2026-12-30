@@ -22,7 +22,7 @@ namespace Spawntrap.UI.ViewModels.Settings
 
         public string PresetText => App.Settings.Prop.PerformancePreset == PerformancePreset.None ? "Off" : App.Settings.Prop.PerformancePreset.ToString();
         public string SkyText => String.IsNullOrEmpty(App.Settings.Prop.WorldSky) ? "Default" : App.Settings.Prop.WorldSky!;
-        public string TexturesText => App.Settings.Prop.WorldRealTextures ? "Realistic dark" : App.Settings.Prop.WorldDarkTextures ? "Dark" : "Default";
+        public string TexturesText => WorldPacks.CustomTexturesPath(App.Settings.Prop.WorldCustomTextures) is not null ? App.Settings.Prop.WorldCustomTextures! : App.Settings.Prop.WorldRealTextures ? "Realistic dark" : App.Settings.Prop.WorldDarkTextures ? "Dark" : "Default";
         public string MultiText => App.Settings.Prop.MultiInstance ? "On" : "Off";
 
         public Visibility RecentVisibility => Summary.IsEmpty ? Visibility.Collapsed : Visibility.Visible;

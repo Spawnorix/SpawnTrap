@@ -1245,6 +1245,9 @@ namespace Spawntrap
             Process.Start(Paths.Process, $"-backgroundupdater {_launchMode}");
         }
 
+        private static bool IsLockedMod(string relativeFile, LaunchMode mode) =>
+            mode == LaunchMode.Player && !App.Settings.Prop.RiskyMods && relativeFile.EndsWith(".mesh", StringComparison.OrdinalIgnoreCase);
+
         private async Task<bool> ApplyModifications()
         {
             const string LOG_IDENT = "Bootstrapper::ApplyModifications";
@@ -1367,7 +1370,7 @@ namespace Spawntrap
                 if (relativeFile.EndsWith(".lock", StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                if (_launchMode == LaunchMode.Player && relativeFile.EndsWith(".mesh", StringComparison.OrdinalIgnoreCase))
+                if (IsLockedMod(relativeFile, _launchMode))
                     continue;
 
                 modFolderFiles.Add(relativeFile);

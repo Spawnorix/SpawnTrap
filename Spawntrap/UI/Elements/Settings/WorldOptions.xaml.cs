@@ -5,6 +5,7 @@ namespace Spawntrap.UI.Elements.Settings
         public WorldOptions()
         {
             InitializeComponent();
+            Loaded += (_, _) => (DataContext as ViewModels.Settings.WorldViewModel)?.RefreshLock();
         }
     }
 }

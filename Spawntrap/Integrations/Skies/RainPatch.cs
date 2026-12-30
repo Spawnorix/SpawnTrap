@@ -54,7 +54,7 @@ namespace Spawntrap.Integrations.Skies
     n = dot(n, d) > 0.0 ? -n : n;
     [flatten] if (gFromGrid > 0.5 && gFromView < 0.5)
     {
-        n = dot(normalize(V - (n * 6.0)), gRay) >= dot(normalize(V + (n * 6.0)), gRay) ? n : -n;
+        n = abs(dot(n, V)) > 6.0 || dot(normalize(V - (n * 6.0)), gRay) >= dot(normalize(V + (n * 6.0)), gRay) ? n : -n;
         P -= n * 6.0;
         V = P - cam;
         trueDist = length(V);

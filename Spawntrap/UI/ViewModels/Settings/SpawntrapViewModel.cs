@@ -12,6 +12,16 @@ namespace Spawntrap.UI.ViewModels.Settings
 
         public bool ShouldExportLogs { get; set; } = true;
 
+        public bool RiskyMods
+        {
+            get => App.Settings.Prop.RiskyMods;
+            set
+            {
+                App.Settings.Prop.RiskyMods = value;
+                App.Settings.Prop.WorldSmoothBody = false;
+            }
+        }
+
         public ICommand ExportDataCommand => new RelayCommand(ExportData);
 
         public ICommand ImportDataCommand => new RelayCommand(ImportData);

@@ -22,6 +22,9 @@ namespace Spawntrap
 
         public static bool HasSunMoon =>File.Exists(Path.Combine(SunMoonFolder, "sun.jpg")) && File.Exists(Path.Combine(SunMoonFolder, "moon.jpg"));
 
+        private static string ModBody => Path.Combine(Paths.Modifications, "content", "avatar", "meshes");
+        private static readonly string[] BodyParts = { "torso", "leftarm", "rightarm", "leftleg", "rightleg" };
+
         private static string ModContentSky => Path.Combine(Paths.Modifications, "content", "sky");
 
         private static string ModTextures => Path.Combine(Paths.Modifications, "PlatformContent", "pc", "textures");
@@ -553,6 +556,7 @@ namespace Spawntrap
                 SyncSky();
                 SyncSunMoon();
                 SyncParticles();
+                SyncBody();
                 SyncCrosshair();
             }
             catch (Exception ex)
@@ -715,6 +719,31 @@ namespace Spawntrap
             }
         }
 
+        private static void SyncBody()
+        {
+            bool on = App.Settings.Prop.RiskyMods && App.Settings.Prop.WorldSmoothBody;
+
+            foreach (string part in BodyParts)
+            {
+                string target = Path.Combine(ModBody, part + ".mesh");
+                using var stream = Resource.GetStream($"Resources.Body.{part}.mesh");
+                using var memory = new MemoryStream();
+                stream.CopyTo(memory);
+                byte[] mesh = memory.ToArray();
+                bool ours = File.Exists(target) && File.ReadAllBytes(target).AsSpan().SequenceEqual(mesh);
+
+                if (on && !File.Exists(target))
+                {
+                    Directory.CreateDirectory(ModBody);
+                    File.WriteAllBytes(target, mesh);
+                }
+                else if (!on && ours)
+                {
+                    File.Delete(target);
+                }
+            }
+        }
+
         private static void SyncCrosshair()
         {
             var s = App.Settings.Prop;
@@ -774,7 +803,7 @@ namespace Spawntrap
             foreach (string relative in known.Where(x => Path.GetFileName(x).Equals("normal.dds", StringComparison.OrdinalIgnoreCase)).ToList())
                 known.Add(Path.Combine(Path.GetDirectoryName(relative)!, "normaldetail.dds"));
 
-            if (App.Settings.Prop.WorldRelief == 0)
+            if (App.Settings.Prop.WorldRelief == 0 && App.Settings.Prop.WorldMaterials == 0)
                 return;
 
             Parallel.ForEach(wanted.Where(x => Path.GetFileName(x.Key).Equals("normal.dds", StringComparison.OrdinalIgnoreCase)).ToList(), entry =>

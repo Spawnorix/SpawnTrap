@@ -34,6 +34,8 @@ namespace Spawntrap.Models.Persistable
         public bool CloseRobloxTray { get; set; } = true;
         public bool WorldWaterDetail { get; set; } = false;
         public bool WorldRealParticles { get; set; } = false;
+        public bool RiskyMods { get; set; } = false;
+        public bool WorldSmoothBody { get; set; } = false;
         public string? Crosshair { get; set; } = null;
         public string CrosshairColor { get; set; } = "White";
         public int CrosshairSize { get; set; } = 32;
@@ -74,6 +76,7 @@ namespace Spawntrap.Models.Persistable
         public int WorldTerrain { get; set; } = 0;
         public int WorldWet { get; set; } = 0;
         public int WorldRelief { get; set; } = 0;
+        public int WorldMaterials { get; set; } = 0;
         public int WorldTrace { get; set; } = 0;
         public int WorldAir { get; set; } = 0;
         public int WorldAO { get; set; } = 0;

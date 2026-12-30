@@ -57,5 +57,20 @@
                 <CheckBox Grid.Column="1" Name="ShouldExportLogs" Content="{x:Static resources:Strings.Menu_Spawntrap_ExportData_ExportLogs}" IsChecked="{Binding ShouldExportLogs}" />
             </Grid>
         </ui:CardExpander>
+
+        <ui:Card Margin="0,8,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock FontSize="14" Text="Risky mods" />
+                    <TextBlock Margin="0,2,0,0" FontSize="12" Text="Unlocks Smooth R6 body and .mesh mods." Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Margin="0,6,0,0" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" Text="Warning: against Roblox rules. Could get your account banned. Use at your own risk." Foreground="#FF3B3B" />
+                </StackPanel>
+                <ui:ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding RiskyMods, Mode=TwoWay}" />
+            </Grid>
+        </ui:Card>
     </StackPanel>
 </ui:UiPage>

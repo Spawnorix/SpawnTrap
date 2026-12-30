@@ -122,7 +122,7 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
         public static byte[]? GraftShader(byte[] dxbc, Preset preset) =>
             Graft(dxbc, Snippet(D3DCompiler.Compile(Source(preset), "ps_5_0")));
 
-        private record SnippetCode(uint[] Code, int Temps, int ColourReg = 0, int PosReg = -1, uint[]? PosDecl = null, uint CbSize = 0, List<uint[]>? Resources = null, int GridReg = -1, int ViewReg = -1);
+        private record SnippetCode(uint[] Code, int Temps, int ColourReg = 0, int PosReg = -1, uint[]? PosDecl = null, uint CbSize = 0, List<uint[]>? Resources = null, int GridReg = -1, int ViewReg = -1, int DetailReg = -1);
 
         private const int OpDclInputPs = 98, OpDclInputPsSiv = 100, OpDclOutput = 101, OpDclConstantBuffer = 89, OpDclResource = 88, OpDclSampler = 90;
 
@@ -133,6 +133,7 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
             int temps = 0, colourReg = 0, posReg = -1;
             int gridReg = SignatureRegister(dxbc, "TEXCOORD", 1);
             int viewReg = SignatureRegister(dxbc, "TEXCOORD", 2);
+            int detailReg = SignatureRegister(dxbc, "TEXCOORD", 3);
             uint[]? posDecl = null;
             uint cbSize = 0;
             var resources = new List<uint[]>();
@@ -150,7 +151,7 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
 
                 if (op == OpDclInputPs && ((words[i + 1] >> 12) & 0xff) == TypeInput)
                 {
-                    if ((int)words[i + 2] != gridReg && (int)words[i + 2] != viewReg)
+                    if ((int)words[i + 2] != gridReg && (int)words[i + 2] != viewReg && (int)words[i + 2] != detailReg)
                         colourReg = (int)words[i + 2];
                 }
                 else if (op == OpDclInputPsSiv && ((words[i + 1] >> 12) & 0xff) == TypeInput && words[i + 3] == 1)
@@ -173,7 +174,7 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
                 i += len;
             }
 
-            return new SnippetCode(code.ToArray(), temps, colourReg, posReg, posDecl, cbSize, resources, gridReg, viewReg);
+            return new SnippetCode(code.ToArray(), temps, colourReg, posReg, posDecl, cbSize, resources, gridReg, viewReg, detailReg);
         }
 
         private static byte[]? Graft(byte[] dxbc, SnippetCode snippet, bool keepInputs = false)
@@ -200,12 +201,18 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
                     return null;
             }
 
-            int hostView = -1;
+            int hostView = -1, hostWorld = -1;
             if (positioned && snippet.ViewReg >= 0)
             {
-                if (hostGrid < 0 || !HostSelfDot(words, hostGrid + 1))
+                if (hostGrid < 0)
                     return null;
-                hostView = hostGrid + 1;
+                if (HostSelfDot(words, hostGrid + 1))
+                    hostView = hostGrid + 1;
+                else if (SignatureRegister(dxbc, "TEXCOORD", 3) == hostGrid && SignatureRegister(dxbc, "TEXCOORD", 4) == hostGrid + 1
+                    && ReadWorldInput(dxbc, words, hostGrid + 1))
+                    hostWorld = hostGrid + 1;
+                else
+                    return null;
             }
 
             int hostTemps = 0, tempsAt = -1, lastDecl = 2;
@@ -221,6 +228,11 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
 
             int result = hostTemps;
             int snippetBase = hostTemps + 1;
+            int worldView = snippetBase + snippet.Temps;
+            int detail = snippet.DetailReg >= 0 ? DetailRegister(words) : -1;
+            bool blank = snippet.DetailReg >= 0 && detail < 0;
+            if (blank)
+                detail = worldView + 1;
 
             var graft = (uint[])snippet.Code.Clone();
             for (int i = 0; i < graft.Length;)
@@ -231,6 +243,8 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
                     TypeInput when positioned => index == snippet.PosReg ? (TypeInput, 0)
                         : hostGrid >= 0 && index == snippet.GridReg ? (TypeInput, hostGrid)
                         : hostView >= 0 && index == snippet.ViewReg ? (TypeInput, hostView)
+                        : hostWorld >= 0 && index == snippet.ViewReg ? (TypeTemp, worldView)
+                        : detail >= 0 && index == snippet.DetailReg ? (TypeTemp, detail)
                         : (TypeTemp, result),
                     TypeInput => keepInputs && index != 0 ? (type, index) : (TypeTemp, result),
                     TypeTemp => (TypeTemp, snippetBase + index),
@@ -238,6 +252,12 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
                 });
                 i += len;
             }
+
+            if (hostWorld >= 0)
+                graft = new uint[] { 0x09000000, 0x00100072, (uint)worldView, 0x80101246, 0x00000041, (uint)hostWorld, 0x00208246, 0, 11 }.Concat(graft).ToArray();
+
+            if (blank)
+                graft = Make(OpMov, TempOut(detail, 0xf), Numbers(0f, 0f, 0f, 0f)).Concat(graft).ToArray();
 
             var body = new List<uint>();
             bool wroteOutput = false;
@@ -275,7 +295,7 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
             if (!wroteOutput)
                 return null;
 
-            int newTemps = snippetBase + snippet.Temps;
+            int newTemps = blank ? detail + 1 : worldView + (hostWorld >= 0 ? 1 : 0);
             var head = new List<uint> { words[0], 0 };
 
             var all = body;
@@ -441,6 +461,54 @@ float4 main(float4 c : TEXCOORD0) : SV_Target
                         return true;
                 }
                 i += len;
+            }
+            return false;
+        }
+
+        private static bool ReadWorldInput(byte[] dxbc, uint[] words, int register)
+        {
+            const uint Xyz = 0x7;
+            int declared = -1;
+            for (int i = 2; i < words.Length;)
+            {
+                int op = (int)(words[i] & 0x7ff);
+                if (!IsDeclaration(op))
+                    break;
+                if (op == OpDclInputPs && ((words[i + 1] >> 12) & 0xff) == TypeInput && words[i + 2] == register)
+                {
+                    if (declared >= 0)
+                        return false;
+                    declared = i;
+                }
+                i += InstructionLength(words, i);
+            }
+
+            if (declared < 0)
+                return false;
+
+            int chunks = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(28));
+            for (int c = 0; c < chunks; c++)
+            {
+                int at = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(32 + c * 4));
+                string tag = Encoding.ASCII.GetString(dxbc, at, 4);
+                if (tag != "ISGN" && tag != "ISG1")
+                    continue;
+
+                int body = at + 8;
+                int count = BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(body));
+                int size = tag == "ISG1" ? 32 : 24;
+                int first = tag == "ISG1" ? 4 : 0;
+                for (int e = 0; e < count; e++)
+                {
+                    int el = body + 8 + e * size + first;
+                    if (BinaryPrimitives.ReadInt32LittleEndian(dxbc.AsSpan(el + 16)) != register)
+                        continue;
+                    if ((dxbc[el + 20] & Xyz) != Xyz)
+                        return false;
+                    dxbc[el + 21] |= (byte)Xyz;
+                    words[declared + 1] |= Xyz << 4;
+                    return true;
+                }
             }
             return false;
         }

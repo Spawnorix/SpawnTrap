@@ -1,6 +1,7 @@
 ﻿<base:WpfUiWindow x:Class="Spawntrap.UI.Elements.ContextMenu.ServerHistory"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Spawntrap.UI.Elements.ContextMenu"
@@ -91,7 +92,7 @@
                             </Border>
 
                             <StackPanel Grid.Column="1" Margin="16,12,12,12" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding UniverseDetails.Data.Name}" FontSize="18" FontWeight="Medium" />
+                                <emoji:TextBlock Text="{Binding UniverseDetails.Data.Name, Mode=OneWay}" FontSize="18" FontWeight="Medium" />
                                 <TextBlock Text="{Binding GameHistoryDescription}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 <ui:Button Margin="0,8,0,0" Content="{x:Static resources:Strings.ContextMenu_GameHistory_Rejoin}" Command="{Binding RejoinServerCommand}" 
                                            Appearance="Success" Foreground="White" IconForeground="White" Icon="Play28" IconFilled="True" />

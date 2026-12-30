@@ -29,7 +29,7 @@ namespace Spawntrap.UI.Elements.Settings
             {
                 string? wanted = App.LaunchSettings.MenuFlag.Data;
 
-                Type startPage = RootNavigation.Items.OfType<Wpf.Ui.Controls.NavigationItem>()
+                Type startPage = RootNavigation.Items.Concat(RootNavigation.Footer).OfType<Wpf.Ui.Controls.NavigationItem>()
                     .FirstOrDefault(x => !String.IsNullOrEmpty(wanted) && String.Equals(x.Tag as string, wanted, StringComparison.OrdinalIgnoreCase))
                     ?.PageType ?? typeof(Pages.HomePage);
 
@@ -56,14 +56,13 @@ namespace Spawntrap.UI.Elements.Settings
             if (_state.Width > 0)
                 this.Width = _state.Width;
 
-            if (_state.Height > 0)
-                this.Height = _state.Height;
+            this.Height = Math.Min(Math.Max(_state.Height, 740), SystemParameters.WorkArea.Height);
 
             if (_state.Left > 0 && _state.Top > 0)
             {
                 this.WindowStartupLocation = WindowStartupLocation.Manual;
                 this.Left = _state.Left;
-                this.Top = _state.Top;
+                this.Top = Math.Min(_state.Top, Math.Max(0, SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - this.Height));
             }
         }
 

@@ -311,6 +311,10 @@
                     <HeaderedContentControl Style="{StaticResource Row}" Header="Water detail" Tag="Sharper rolling waves" IsEnabled="{Binding WaterDetailAvailable, Mode=OneTime}">
                         <ui:ToggleSwitch IsChecked="{Binding WaterDetail, Mode=TwoWay}" />
                     </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Smooth R6 body" Tag="Rounded arms, legs, torso" IsEnabled="{Binding RiskyMods, Mode=OneWay}">
+                        <ui:ToggleSwitch IsChecked="{Binding SmoothBody, Mode=TwoWay}" />
+                    </HeaderedContentControl>
+                    <TextBlock Margin="0,-6,0,11" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SmoothBodyWarning, Mode=OneWay}" Foreground="#FF3B3B" />
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Group}">
@@ -341,6 +345,9 @@
                     <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Gloss" Tag="Shinier everything">
                         <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding GlossLevels, Mode=OneTime}" SelectedItem="{Binding SelectedGloss, Mode=TwoWay}" />
                     </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="PBR materials" Tag="Texture inside the shine">
+                        <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding MaterialLevels, Mode=OneTime}" SelectedItem="{Binding SelectedMaterials, Mode=TwoWay}" />
+                    </HeaderedContentControl>
                     <HeaderedContentControl Style="{StaticResource Row}" Header="Reflections" Tag="Mirror the sky more">
                         <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding ReflectionLevels, Mode=OneTime}" SelectedItem="{Binding SelectedReflections, Mode=TwoWay}" />
                     </HeaderedContentControl>
@@ -360,7 +367,7 @@
                         <TextBlock Text="Light and shadow" Style="{StaticResource GroupTitle}" />
                     </StackPanel>
                     <TextBlock Text="Depth and shade" Style="{StaticResource GroupHint}" />
-                    <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Shadows" Tag="Softer edges">
+                    <HeaderedContentControl Style="{StaticResource FirstRow}" Header="Shadows" Tag="Sharp up close, soft far">
                         <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding ShadowLevels, Mode=OneTime}" SelectedItem="{Binding SelectedShadows, Mode=TwoWay}" />
                     </HeaderedContentControl>
                     <HeaderedContentControl Style="{StaticResource Row}" Header="Ambient occlusion" Tag="Darker corners. Needs high graphics">

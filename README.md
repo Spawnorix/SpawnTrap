@@ -1,7 +1,46 @@
+<div align="center">
+
+<img src="Spawntrap/Resources/Logo.png" width="120" alt="Spawntrap logo">
+
 # Spawntrap
 
-A Roblox launcher for Windows. You open Roblox through Spawntrap instead of the normal launcher. It keeps Roblox up to date, and adds settings for performance, how the game looks, and running more than one Roblox at a time.
+**A free Roblox launcher for Windows that makes your games look better.**
 
+[![Latest version](https://img.shields.io/github/v/release/Spawnorix/SpawnTrap?style=for-the-badge&color=ff2e3a&label=version)](https://github.com/Spawnorix/SpawnTrap/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Spawnorix/SpawnTrap/total?style=for-the-badge&color=ff2e3a)](https://github.com/Spawnorix/SpawnTrap/releases)
+[![License](https://img.shields.io/github/license/Spawnorix/SpawnTrap?style=for-the-badge&color=ff2e3a)](LICENSE)
+
+### [Download Spawntrap](https://github.com/Spawnorix/SpawnTrap/releases/latest)
+
+<img src=".github/images/intro.webp" width="800" alt="Spawntrap intro: games before and after">
+
+</div>
+
+You open Roblox through Spawntrap instead of the normal launcher. It keeps Roblox up to date, and adds settings for performance, how the game looks, and running more than one Roblox at a time.
+
+## Before and after
+
+| Rivals | Dan's Diner |
+| :---: | :---: |
+| ![Rivals before and after](.github/images/before-after-rivals.jpg) | ![Dan's Diner before and after](.github/images/before-after-diner.jpg) |
+
+## Features
+
+| Feature | What you get |
+| --- | --- |
+| **Skies** | Custom and animated skyboxes, or add your own |
+| **Weather** | Rain, snow, lightning, fog and wet ground |
+| **Textures** | Dark, Realistic dark, Ultra Realistic, Smooth and Pixel packs, or import your own |
+| **Light and shadow** | Soft shadows that are sharp up close and blurry further away, sun rays, bloom and neon glow |
+| **Surfaces** | PBR materials, gloss, reflections and better water |
+| **Color and lens** | Tone, sharpening, film grain, and a switch to turn off a game's color correction |
+| **Performance** | Potato, Balanced and Max presets in one click, an FPS cap, and optional Windows and NVIDIA tweaks |
+| **Multiple windows** | Run more than one Roblox at the same time, arranged in a grid automatically |
+| **Per-game settings** | Save different settings for each game. They switch when you join |
+| **Stats** | Playtime, most played games and recent sessions. This stays on your PC |
+| **Also** | Discord status, and export or import all your settings as one file. No ads, no tracking |
+
+The heavier effects cost FPS. Start with a preset, then change what you like.
 ## Download
 
 1. Download the `Spawntrap-v….exe` file from the [Releases page](https://github.com/Spawnorix/SpawnTrap/releases/latest).
@@ -13,33 +52,6 @@ You need Windows 10 or 11 and the [.NET 6 Desktop Runtime](https://dotnet.micros
 Windows may show an "unrecognized app" warning, because the app isn't signed. Click **More info**, then **Run anyway**.
 
 Spawntrap updates itself when a new version comes out.
-
-## Features
-
-**Performance**
-- Graphics presets (Potato, Balanced, Max) in one click
-- FPS cap
-- Optional Windows and NVIDIA tweaks for Roblox, like higher process priority
-
-**Multiple Roblox windows**
-- Run more than one Roblox at the same time
-- Arrange the windows in a grid automatically
-
-**World** (how the game looks)
-- Custom skyboxes, including animated skies
-- Texture packs: Dark, Realistic dark, Ultra Realistic, Smooth and Pixel, or import your own
-- Extra effects: shinier surfaces, better water, softer shadows, glow, and an option to turn off a game's color correction
-
-**Games**
-- Save different settings for different games. They switch automatically when you join that game.
-
-**Stats**
-- Your playtime, most played games and recent sessions. This stays on your PC.
-
-**Also**
-- Discord status showing the game you're playing
-- Export and import all your settings as one file
-- No ads, no tracking
 
 ## Skies and textures
 
@@ -56,6 +68,12 @@ The skies and textures are a separate download, so the app stays small. In Spawn
 ## Is it allowed?
 
 Changing how Roblox looks (custom skies, textures, shader effects) is a client modification that Roblox doesn't officially allow. Use those features at your own risk. If a Roblox update breaks an effect, Spawntrap turns it off on its own and keeps everything else working.
+
+Spawntrap doesn't inject anything into the Roblox client or modify its memory. It does change files in Roblox's folder.
+
+**Risky mods** (Smooth R6 body and `.mesh` files) are off by default. They are against Roblox's rules and could get your account banned.
+
+Spawntrap is not made by or connected to Roblox.
 
 ## Problems or ideas
 
@@ -75,6 +93,7 @@ Then run `publish\Spawntrap.exe`.
 
 ## Credits
 
+- Forked from Corestrap, formerly [Bloxstrap](https://github.com/bloxstraplabs/bloxstrap) (MIT license).
 - The sharpening effect is based on AMD's [FidelityFX CAS](https://github.com/GPUOpen-Effects/FidelityFX-CAS) (MIT license).
 - The animated skies and shader patching are based on [rbxcache](https://github.com/PirxcyFinal/rbxcache) by pirxcy (MIT license).
 - The Ultra Realistic and Realistic dark textures are made from [ambientCG](https://ambientcg.com) scans (CC0).
